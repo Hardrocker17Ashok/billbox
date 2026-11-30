@@ -22,9 +22,6 @@ import {
 import { auth, db, storage } from "../firebase";
 import PageLoader from "../components/PageLoader";
 
-// Per-bill cost in ₹
-const PER_BILL_COST = 3;
-
 const DEFAULT_PROFILE = {
   shopName: "",
   ownerName: "",
@@ -34,11 +31,6 @@ const DEFAULT_PROFILE = {
   logoUrl: "",
   language: "en",
   theme: "dark",
-  subscriptionPlan: "monthly",
-  subscriptionStatus: "active",
-  subscriptionDurationDays: 30,
-  subscriptionStartAt: null,
-  subscriptionEndsAt: null,
 };
 
 const GSTIN_REGEX =
@@ -142,10 +134,6 @@ const TEXT = {
     renewsOn: "रिन्यूअल तारीख",
     totalBills: "कुल बनाए गए बिल",
     totalBillsLabel: "अब तक कुल बिल",
-    perBillCost: "प्रति बिल लागत",
-    perBillLabel: "प्रति बिल शुल्क",
-    totalCharges: "कुल बिल शुल्क",
-    totalChargesLabel: "कुल शुल्क (बिल × ₹3)",
     billingSummary: "बिलिंग सारांश",
     planDetails: "प्लान की जानकारी",
     renewNow: "WhatsApp पर रिन्यू करें",
@@ -156,7 +144,7 @@ const TEXT = {
     subscriptionNotFound: "सब्सक्रिप्शन की जानकारी उपलब्ध नहीं है। कृपया सहायता से संपर्क करें।",
     cycleBills: "इस साइकिल के बिल",
     lifetimeBills: "अब तक के कुल बिल",
-    billsChargesNote: "₹3 प्रति बिल के हिसाब से कुल बिल शुल्क",
+
   },
 
   en: {
@@ -251,10 +239,6 @@ const TEXT = {
     renewsOn: "Renews On",
     totalBills: "Total Bills Created",
     totalBillsLabel: "Total bills till now",
-    perBillCost: "Per Bill Cost",
-    perBillLabel: "Per bill charge",
-    totalCharges: "Total Bill Charges",
-    totalChargesLabel: "Total charges (bills × ₹3)",
     billingSummary: "Billing Summary",
     planDetails: "Plan Details",
     renewNow: "Renew on WhatsApp",
@@ -265,7 +249,6 @@ const TEXT = {
     subscriptionNotFound: "Subscription details are not available. Please contact support.",
     cycleBills: "Bills this cycle",
     lifetimeBills: "Total bills till now",
-    billsChargesNote: "Total bill charges calculated at ₹3 per bill",
   },
 };
 
@@ -293,13 +276,14 @@ const formatDate = (date, language) => {
 
 function Dashboard() {
   const [showSubscriptionExpired, setShowSubscriptionExpired] = useState(false);
+  const [subscription, setSubscription] = useState(null);
+  const [subscriptionLoading, setSubscriptionLoading] = useState(true);
 
   const navigate = useNavigate();
   const user = auth.currentUser;
 
   const [showMenu, setShowMenu] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-  const [showSubscription, setShowSubscription] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const profileWrapperRef = useRef(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -308,6 +292,18 @@ function Dashboard() {
   const [logoUploading, setLogoUploading] = useState(false);
   const [notice, setNotice] = useState("");
   const [noticeError, setNoticeError] = useState(false);
+
+  const [currentTime, setCurrentTime] = useState(0);
+
+  useEffect(() => {
+    setCurrentTime(Date.now());
+
+    const timer = setInterval(() => {
+      setCurrentTime(Date.now());
+    }, 60000);
+
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!showMenu) return;
@@ -469,6 +465,47 @@ function Dashboard() {
     };
   }, [user]);
 
+  // Subscription is stored separately at subscriptions/{uid}.
+  // Never trust subscription fields copied into the shop profile.
+  useEffect(() => {
+    let active = true;
+
+    const loadSubscription = async () => {
+      if (!user?.uid) {
+        setSubscription(null);
+        setSubscriptionLoading(false);
+        return;
+      }
+
+      setSubscriptionLoading(true);
+      try {
+        const subscriptionRef = doc(db, "subscriptions", user.uid);
+        const snapshot = await getDoc(subscriptionRef);
+
+        if (!active) return;
+        setSubscription(snapshot.exists() ? snapshot.data() : null);
+      } catch (error) {
+        console.error("Subscription load error:", error);
+        if (active) {
+          setSubscription(null);
+          setNotice(
+            language === "en"
+              ? "Could not verify your subscription. Please try again or contact support."
+              : "सब्सक्रिप्शन सत्यापित नहीं हो सका। कृपया दोबारा प्रयास करें या सपोर्ट से संपर्क करें।"
+          );
+          setNoticeError(true);
+        }
+      } finally {
+        if (active) setSubscriptionLoading(false);
+      }
+    };
+
+    loadSubscription();
+    return () => {
+      active = false;
+    };
+  }, [user, language]);
+
   useEffect(() => {
     document.documentElement.dataset.theme =
       profile.theme === "light" ? "light" : "dark";
@@ -485,38 +522,32 @@ function Dashboard() {
     setNotice("");
     setShowMenu(false);
     setShowHelp(false);
-    setShowSubscription(false);
+
     setShowSettings(true);
   };
 
   const openSubscription = () => {
     setShowMenu(false);
-    setShowSettings(false);
-    setShowHelp(false);
-    setShowSubscription(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    navigate("/subscription");
   };
 
   const openHelpCentre = () => {
     setShowMenu(false);
     setShowSettings(false);
-    setShowSubscription(false);
+
     setShowHelp(true);
-    setShowProblemForm(false);
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleNewBillClick = () => {
-    const expiry = toDateSafe(profile.subscriptionEndsAt);
-    const isSubscriptionValid =
-      profile.subscriptionStatus === "active" &&
-      expiry &&
-      expiry.getTime() > Date.now();
+    if (subscriptionLoading) return;
 
-    if (!isSubscriptionValid) {
+    if (!isSubscriptionActive) {
       setShowSubscriptionExpired(true);
       return;
     }
+
     navigate("/new-bill");
   };
 
@@ -796,18 +827,7 @@ function Dashboard() {
     };
   }, [user]);
 
-  const openWhatsAppSupport = (message) => {
-    if (!SUPPORT_WHATSAPP_NUMBER) {
-      window.alert(
-        "Please add the official BillBox WhatsApp support number in Dashboard.jsx (SUPPORT_WHATSAPP_NUMBER) before using this option."
-      );
-      return;
-    }
-    const url = `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-      message
-    )}`;
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
+
 
 
 
@@ -841,34 +861,34 @@ function Dashboard() {
     .charAt(0)
     .toUpperCase();
 
-  const subscriptionStartDate = toDateSafe(profile.subscriptionStartAt);
-  const subscriptionEndDate = toDateSafe(profile.subscriptionEndsAt);
-
-  const daysRemaining = subscriptionEndDate
-    ? Math.max(
-        0,
-        Math.ceil(
-          (subscriptionEndDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-        )
-      )
-    : 0;
-
+  const subscriptionStartDate = toDateSafe(subscription?.startAt);
+  const subscriptionEndDate = toDateSafe(subscription?.endAt);
   const isSubscriptionActive =
-    profile.subscriptionStatus === "active" &&
-    subscriptionEndDate &&
-    subscriptionEndDate.getTime() > Date.now();
+    currentTime > 0 &&
+    subscription?.status === "active" &&
+    !!subscriptionEndDate &&
+    subscriptionEndDate.getTime() > currentTime;
 
-  const totalBillCharges = totalBillsCount * PER_BILL_COST;
+  const subscriptionPlanName =
+    subscription?.planName || subscription?.planId || (language === "en" ? "Not assigned" : "निर्धारित नहीं");
 
-  const statusLabel = isSubscriptionActive
-    ? t.statusActive
-    : profile.subscriptionStatus === "active"
-    ? t.statusExpired
-    : profile.subscriptionStatus === "pending"
-    ? t.statusPending
-    : t.statusExpired;
+  const subscriptionStatus = subscription?.status || "not_found";
 
-  if (profileLoading || recentBillsLoading || ratesLoading) {
+  const subscriptionMessage =
+    subscriptionStatus === "pending"
+      ? language === "en"
+        ? "Your subscription is pending approval. Please contact BillBox support."
+        : "आपका सब्सक्रिप्शन अप्रूवल के लिए लंबित है। कृपया BillBox सपोर्ट से संपर्क करें।"
+      : subscriptionStatus === "active" && subscriptionEndDate && subscriptionEndDate.getTime() <= currentTime
+        ? language === "en"
+          ? "Your subscription has expired. Please contact support for renewal."
+          : "आपका सब्सक्रिप्शन समाप्त हो गया है। रिन्यूअल के लिए सपोर्ट से संपर्क करें।"
+        : language === "en"
+          ? "Your subscription is not active. Please contact BillBox support."
+          : "आपका सब्सक्रिप्शन सक्रिय नहीं है। कृपया BillBox सपोर्ट से संपर्क करें।";
+
+
+  if (profileLoading || recentBillsLoading || ratesLoading || subscriptionLoading) {
     return (
       <PageLoader
         loading={true}
@@ -884,9 +904,8 @@ function Dashboard() {
 
   return (
     <div
-      className={`dashboard ${
-        profile.theme === "light" ? "dashboard-light" : ""
-      }`}
+      className={`dashboard ${profile.theme === "light" ? "dashboard-light" : ""
+        }`}
     >
       <header className="topbar">
         <div className="brand">
@@ -988,160 +1007,7 @@ function Dashboard() {
         </div>
       )}
 
-      {showSubscription ? (
-        <main className="dashboard-content subscription-page-content">
-          <section className="subscription-hero">
-            <button
-              type="button"
-              className="help-back-button"
-              onClick={() => setShowSubscription(false)}
-            >
-              <span aria-hidden="true">←</span>
-              {t.backToDashboard}
-            </button>
-
-            <div className="subscription-hero-copy">
-              <span className="help-eyebrow">BILLBOX SUBSCRIPTION</span>
-              <h1>{t.subscriptionTitle}</h1>
-              <p>{t.subscriptionSubtitle}</p>
-            </div>
-
-            <div
-              className={`subscription-status-pill ${
-                isSubscriptionActive ? "is-active" : "is-expired"
-              }`}
-            >
-              <span className="subscription-status-dot" />
-              {statusLabel}
-            </div>
-          </section>
-
-          <section className="subscription-highlight-card">
-            <div className="subscription-highlight-left">
-              <span className="help-eyebrow">{t.daysRemaining}</span>
-              <h2 className="subscription-days-number">
-                {isSubscriptionActive ? daysRemaining : 0}
-                <small>
-                  {isSubscriptionActive
-                    ? ` ${t.daysLeft}`
-                    : ` — ${t.statusExpired}`}
-                </small>
-              </h2>
-              <p>
-                {isSubscriptionActive
-                  ? `${t.renewsOn}: ${formatDate(subscriptionEndDate, language)}`
-                  : t.expiredMessage}
-              </p>
-            </div>
-
-            <div className="subscription-highlight-right">
-              <div className="subscription-mini-row">
-                <span>{t.startedOn}</span>
-                <strong>{formatDate(subscriptionStartDate, language)}</strong>
-              </div>
-              <div className="subscription-mini-row">
-                <span>{t.renewsOn}</span>
-                <strong>{formatDate(subscriptionEndDate, language)}</strong>
-              </div>
-              <div className="subscription-mini-row">
-                <span>{t.plan}</span>
-                <strong>{t.planMonthly}</strong>
-              </div>
-            </div>
-          </section>
-
-          <section className="subscription-section">
-            <div className="help-section-heading">
-              <span className="help-eyebrow">BILLING</span>
-              <h2>{t.billingSummary}</h2>
-              <p>{t.billsChargesNote}</p>
-            </div>
-
-            <div className="subscription-stats-grid">
-              <div className="subscription-stat-card">
-                <span className="subscription-stat-label">
-                  {t.totalBillsLabel}
-                </span>
-                <strong>{totalBillsCount}</strong>
-                <small>{t.totalBills}</small>
-              </div>
-
-              <div className="subscription-stat-card">
-                <span className="subscription-stat-label">
-                  {t.perBillLabel}
-                </span>
-                <strong>₹{PER_BILL_COST}</strong>
-                <small>{t.perBillCost}</small>
-              </div>
-
-              <div className="subscription-stat-card subscription-stat-highlight">
-                <span className="subscription-stat-label">
-                  {t.totalChargesLabel}
-                </span>
-                <strong>₹{money(totalBillCharges)}</strong>
-                <small>{t.totalCharges}</small>
-              </div>
-            </div>
-          </section>
-
-          <section className="subscription-section">
-            <div className="help-section-heading">
-              <span className="help-eyebrow">PLAN</span>
-              <h2>{t.planDetails}</h2>
-            </div>
-
-            <div className="subscription-plan-card">
-              <div className="subscription-plan-row">
-                <span>{t.planLabel}</span>
-                <strong>{t.planMonthly}</strong>
-              </div>
-              <div className="subscription-plan-row">
-                <span>{t.startedOn}</span>
-                <strong>{formatDate(subscriptionStartDate, language)}</strong>
-              </div>
-              <div className="subscription-plan-row">
-                <span>{t.renewsOn}</span>
-                <strong>{formatDate(subscriptionEndDate, language)}</strong>
-              </div>
-              <div className="subscription-plan-row">
-                <span>{t.perBillLabel}</span>
-                <strong>₹{PER_BILL_COST}</strong>
-              </div>
-            </div>
-          </section>
-
-          <section className="subscription-renew-cta">
-            <div>
-              <span className="help-eyebrow">RENEWAL</span>
-              <h2>{t.renewHeading}</h2>
-              <p>{t.renewText}</p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                openWhatsAppSupport(
-                  language === "en"
-                    ? `Hello BillBox Team,\n\nI want to renew my subscription.\n\nShop: ${profile.shopName}\nOwner: ${profile.ownerName}\nCurrent plan: Monthly\nRenews on: ${formatDate(
-                        subscriptionEndDate,
-                        "en"
-                      )}\n\nPlease share renewal details and payment information.`
-                    : `नमस्ते BillBox Team,\n\nमैं अपना सब्सक्रिप्शन रिन्यू करना चाहता/चाहती हूँ।\n\nदुकान: ${
-                        profile.shopName
-                      }\nमालिक: ${
-                        profile.ownerName
-                      }\nप्लान: मासिक\nरिन्यूअल तारीख: ${formatDate(
-                        subscriptionEndDate,
-                        "hi"
-                      )}\n\nकृपया रिन्यूअल और पेमेंट की जानकारी भेजें।`
-                )
-              }
-            >
-              {t.renewNow} <span aria-hidden="true">↗</span>
-            </button>
-          </section>
-        </main>
-      ) : showHelp ? (
+      {showHelp ? (
         <main className="dashboard-content help-page-content">
           <section className="help-hero help-hero-simple">
             <button
@@ -1556,8 +1422,8 @@ function Dashboard() {
                           {String(bill.metal).toLowerCase() === "gold"
                             ? t.gold
                             : String(bill.metal).toLowerCase() === "silver"
-                            ? t.silver
-                            : bill.metal}
+                              ? t.silver
+                              : bill.metal}
                         </>
                       )}
                     </span>
@@ -1734,11 +1600,11 @@ function Dashboard() {
                       textTransform: "uppercase",
                       borderColor:
                         draft.gstNumber.trim() &&
-                        !isValidGSTIN(draft.gstNumber)
+                          !isValidGSTIN(draft.gstNumber)
                           ? "#ef4444"
                           : draft.gstNumber.trim()
-                          ? "#22c55e"
-                          : undefined,
+                            ? "#22c55e"
+                            : undefined,
                     }}
                     onChange={(event) =>
                       updateDraft(
@@ -1764,8 +1630,8 @@ function Dashboard() {
                       {draft.gstNumber.length < 15
                         ? t.gstLength
                         : isValidGSTIN(draft.gstNumber)
-                        ? t.gstValid
-                        : t.gstInvalid}
+                          ? t.gstValid
+                          : t.gstInvalid}
                     </small>
                   )}
                 </label>
@@ -1810,9 +1676,8 @@ function Dashboard() {
 
               {notice && (
                 <p
-                  className={`shop-settings-message ${
-                    noticeError ? "is-error" : ""
-                  }`}
+                  className={`shop-settings-message ${noticeError ? "is-error" : ""
+                    }`}
                 >
                   {notice}
                 </p>
@@ -1841,43 +1706,59 @@ function Dashboard() {
 
       {showSubscriptionExpired && (
         <div className="subscription-modal-overlay">
-          <section className="subscription-expired-card">
+          <section
+            className="subscription-expired-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="subscription-expired-title"
+          >
             <div className="subscription-expired-icon">!</div>
 
-            <h2>
+            <h2 id="subscription-expired-title">
               {language === "en"
-                ? "Subscription Expired"
-                : "सब्सक्रिप्शन समाप्त हो गया"}
+                ? "Subscription inactive"
+                : "सब्सक्रिप्शन सक्रिय नहीं है"}
             </h2>
 
-            <p>
-              {language === "en"
-                ? "Your BillBox subscription has expired. Please contact our team and complete the renewal payment to continue creating new bills."
-                : "आपके BillBox सब्सक्रिप्शन की अवधि समाप्त हो गई है। नए बिल बनाने के लिए कृपया हमारी टीम से संपर्क करें और रिन्यूअल पेमेंट पूरा करें।"}
-            </p>
+            <p>{subscriptionMessage}</p>
 
-            {profile.subscriptionEndsAt && (
+            <div
+              className="subscription-expired-details"
+              style={{ display: "grid", gap: "8px", margin: "18px 0" }}
+            >
               <small>
-                {language === "en" ? "Expired on: " : "समाप्ति की तारीख: "}
-                {new Date(
-                  profile.subscriptionEndsAt?.toDate
-                    ? profile.subscriptionEndsAt.toDate()
-                    : profile.subscriptionEndsAt
-                ).toLocaleDateString(language === "hi" ? "hi-IN" : "en-IN")}
+                {language === "en" ? "Current plan: " : "मौजूदा प्लान: "}
+                <strong>{subscriptionPlanName}</strong>
               </small>
-            )}
+              <small>
+                {language === "en" ? "Status: " : "स्थिति: "}
+                <strong>{subscription?.status || (language === "en" ? "Not found" : "नहीं मिला")}</strong>
+              </small>
+              {subscriptionStartDate && (
+                <small>
+                  {language === "en" ? "Started on: " : "शुरू हुआ: "}
+                  {formatDate(subscriptionStartDate, language)}
+                </small>
+              )}
+              {subscriptionEndDate && (
+                <small>
+                  {language === "en" ? "Valid until: " : "समाप्ति तारीख: "}
+                  {formatDate(subscriptionEndDate, language)}
+                </small>
+              )}
+            </div>
 
             <a
               className="subscription-whatsapp-button"
               href={`https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(
                 language === "en"
-                  ? `Hello BillBox Team, my subscription has expired. Please help me renew it.\nShop: ${profile.shopName}\nOwner: ${profile.ownerName}`
-                  : `नमस्ते BillBox Team, मेरा सब्सक्रिप्शन समाप्त हो गया है। कृपया इसे रिन्यू करने में मेरी मदद करें।\nदुकान: ${profile.shopName}\nमालिक: ${profile.ownerName}`
+                  ? `Hello BillBox Team, I need help activating/renewing my subscription.\nShop: ${shopName}\nOwner: ${ownerName}\nPlan: ${subscriptionPlanName}\nStatus: ${subscription?.status || "not found"}\nValid until: ${subscriptionEndDate ? formatDate(subscriptionEndDate, "en") : "Not available"}`
+                  : `नमस्ते BillBox Team, मुझे अपना सब्सक्रिप्शन एक्टिवेट/रिन्यू कराने में मदद चाहिए।\nदुकान: ${shopName}\nमालिक: ${ownerName}\nप्लान: ${subscriptionPlanName}\nस्थिति: ${subscription?.status || "नहीं मिला"}\nसमाप्ति तारीख: ${subscriptionEndDate ? formatDate(subscriptionEndDate, "hi") : "उपलब्ध नहीं"}`
               )}`}
               target="_blank"
               rel="noreferrer"
             >
-              WhatsApp {language === "en" ? "Renew Subscription" : "रिन्यू करें"}
+              WhatsApp {language === "en" ? "Contact Support" : "सपोर्ट से संपर्क करें"}
             </a>
 
             <button

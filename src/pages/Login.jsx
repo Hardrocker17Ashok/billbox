@@ -12,7 +12,6 @@ import {
   getDoc,
   serverTimestamp,
   setDoc,
-  Timestamp,
 } from "firebase/firestore";
 import {
   getDownloadURL,
@@ -287,13 +286,14 @@ export default function Login() {
         return;
       }
 
-      // Only active account can enter Dashboard
+      // Active shop can always open Dashboard.
+      // Subscription expiry will be checked only when creating a new bill.
+      // Plan activation and renewal are managed from the Admin Panel.
       if (shopStatus === "active") {
         setLoading(false);
         await openDashboard();
         return;
       }
-
       // Unknown status
       await signOut(auth);
 
@@ -457,11 +457,7 @@ export default function Login() {
 
       // Step 3: Create shop document
 
-      const subscriptionStart = new Date();
-      const subscriptionEnd = new Date(subscriptionStart);
 
-      // One calendar month from registration date
-      subscriptionEnd.setMonth(subscriptionEnd.getMonth() + 1);
 
       await setDoc(doc(db, "shops", createdUser.uid), {
         uid: createdUser.uid,
@@ -485,17 +481,29 @@ export default function Login() {
         // Account approval
         status: "pending",
 
-        // Subscription starts immediately on registration
-        subscriptionPlan: "monthly",
-        subscriptionDurationDays: 30,
-        subscriptionStatus: "active",
-        subscriptionStartAt: Timestamp.fromDate(subscriptionStart),
-        subscriptionEndsAt: Timestamp.fromDate(subscriptionEnd),
-
         createdAt: serverTimestamp(),
       });
 
+      // Step 3.5: Create a separate subscription document.
+      // The Admin Panel will assign and activate the selected plan.
+      // Document ID is the shop's Firebase UID (one document per shop).
+      await setDoc(doc(db, "subscriptions", createdUser.uid), {
+        shopId: createdUser.uid,
+        shopName: cleanShopName,
+        ownerName: cleanOwnerName,
 
+        // Waiting for Admin Panel plan assignment
+        planId: null,
+        planName: null,
+        price: 0,
+        durationDays: 0,
+        status: "pending",
+        startAt: null,
+        endAt: null,
+
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
 
 
 

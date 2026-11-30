@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
+import Subscription from "./pages/Subscription";
 
 import { auth, db } from "./firebase";
 
@@ -253,6 +254,15 @@ function AppContent() {
           element={
             <ProtectedRoute user={user} authReady={appReady}>
               <PendingBills />
+            </ProtectedRoute>
+          }
+        />/
+
+        <Route
+          path="/subscription"
+          element={
+            <ProtectedRoute user={user} authReady={appReady}>
+              <Subscription />
             </ProtectedRoute>
           }
         />
