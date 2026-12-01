@@ -1,7 +1,7 @@
 ﻿
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "billbox-cloudflare-staging",
+  "name": "billbox-staging",
   "main": "./worker/index.js",
   "compatibility_date": "2026-11-30",
 
