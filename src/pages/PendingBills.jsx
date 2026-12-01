@@ -9,90 +9,7 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "../firebase";
 import PageLoader from "../components/PageLoader";
-
-/* =====================================
-   INVOICE PDF API RESPONSE HANDLER
-   Same PDF generation flow as New Bill.
-===================================== */
-async function generateInvoicePdf(invoiceHtml) {
-  let response;
-
-  try {
-    response = await fetch("/api/upload-invoice", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-      },
-      body: JSON.stringify({ html: invoiceHtml }),
-    });
-  } catch (error) {
-    throw new Error(`API_UNAVAILABLE: ${error?.message || "Network request failed"}`, { cause: error });
-  }
-
-  const contentType = response.headers.get("content-type") || "";
-  const responseText = await response.text();
-
-  if (contentType.includes("text/html") || response.status === 404) {
-    throw new Error(
-      `API_ROUTE_NOT_FOUND: Invoice API returned HTTP ${response.status}. ` +
-      "Run the project with `npx vercel dev` from the project root, " +
-      "or verify that api/upload-invoice.js is in the Vercel project root."
-    );
-  }
-
-  let result;
-  try {
-    result = responseText ? JSON.parse(responseText) : null;
-  } catch (error) {
-    throw new Error(
-      `API_INVALID_RESPONSE: Invoice API returned non-JSON data ` +
-      `(HTTP ${response.status}, Content-Type: ${contentType || "unknown"}). ` +
-      responseText.slice(0, 250),
-      { cause: error }
-    );
-  }
-
-  if (!result || typeof result !== "object") {
-    throw new Error(`API_EMPTY_RESPONSE: Invoice API returned an empty response (HTTP ${response.status}).`);
-  }
-
-  if (!response.ok || result.success !== true) {
-    throw new Error(result.details || result.error || `Invoice API failed with HTTP ${response.status}.`);
-  }
-
-  const pdfUrl = result.pdfUrl || result.previewUrl;
-  if (typeof pdfUrl !== "string" || !pdfUrl.trim()) {
-    throw new Error("Invoice API succeeded but did not return pdfUrl or previewUrl.");
-  }
-
-  return pdfUrl;
-}
-
-function getInvoiceApiUserMessage(error, language = "en") {
-  const message = String(error?.message || "");
-
-  if (
-    message.includes("API_ROUTE_NOT_FOUND") ||
-    message.includes("API_UNAVAILABLE") ||
-    message.includes("API_INVALID_RESPONSE") ||
-    message.includes("API_EMPTY_RESPONSE")
-  ) {
-    return language === "hi"
-      ? "Invoice API route nahi mil raha."
-      : "The invoice API route is unavailable.";
-  }
-
-  if (message.includes("TAX_INVOICE_SAVE_FAILED")) {
-    return language === "hi"
-      ? "पक्का बिल सेव नहीं हो सका। कृपया दोबारा प्रयास करें।"
-      : "Tax invoice could not be saved. Please try again.";
-  }
-
-  return language === "hi"
-    ? `बिल PDF तैयार नहीं हो सकी। कारण: ${message || "अज्ञात त्रुटि"}`
-    : `Unable to prepare the invoice PDF. Reason: ${message || "Unknown error"}`;
-}
+import { generateInvoicePdf, getInvoiceApiUserMessage } from "../utils/invoicePdf";
 
 const DEFAULT_PROFILE = {
   shopName: "BillBox", ownerName: "", phone: "", alternatePhone: "",
@@ -561,20 +478,7 @@ ${clone.outerHTML}
       whatsappWindow.document.write(`<!doctype html><html><head><title>BillBox</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101114;color:#f7f3ea;font-family:Arial,sans-serif}.card{text-align:center;padding:36px 28px}.spinner{width:42px;height:42px;border:3px solid #39352c;border-top-color:#c6a15b;border-radius:50%;margin:28px auto;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}</style></head><body><main class="card"><b>BILLBOX</b><div class="spinner"></div><p>${language === "hi" ? "आपका PDF तैयार हो रहा है..." : "Preparing your invoice PDF..."}</p></main></body></html>`);
       whatsappWindow.document.close();
 
-      const uploadResponse = await fetch("/api/upload-invoice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ html: createInvoiceHtmlDocument() }),
-      });
-      const uploadResult = await uploadResponse.json();
-
-      if (!uploadResponse.ok || !uploadResult.success || !uploadResult.pdfUrl) {
-        throw new Error(
-          uploadResult.error ||
-          uploadResult.details ||
-          "PDF upload failed"
-        );
-      }
+      const previewUrl = await generateInvoicePdf(createInvoiceHtmlDocument());
 
       if (normalizedMobile !== whatsAppBill.customerMobile) {
         updateDoc(doc(db, "bills", whatsAppBill.id), { customerMobile: normalizedMobile })
@@ -584,7 +488,6 @@ ${clone.outerHTML}
       const total = totalOf(whatsAppBill);
       const paid = paidOf(whatsAppBill);
       const balance = balanceOf(whatsAppBill);
-      const previewUrl = uploadResult.pdfUrl;
       const messageText = language === "hi"
         ? [
           `नमस्ते ${whatsAppBill.customerName || ""} जी 🙏`,
