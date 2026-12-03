@@ -69,6 +69,20 @@ const PLANS = [
       en: ["Unlimited bills", "Customer & bill history", "Dashboard and reports"],
       hi: ["अनलिमिटेड बिल", "ग्राहक और बिल हिस्ट्री", "डैशबोर्ड और रिपोर्ट"]
     }
+  },
+  {
+    id: "two_year",
+    name: { en: "2 Years", hi: "2 साल" },
+    price: 4999,
+    duration: { en: "2 years", hi: "2 साल" },
+    description: {
+      en: "Best value for long-term business use.",
+      hi: "लंबे समय तक बिजनेस इस्तेमाल के लिए बेहतरीन प्लान।"
+    },
+    features: {
+      en: ["Unlimited bills", "Customer & bill history", "Dashboard and reports"],
+      hi: ["अनलिमिटेड बिल", "ग्राहक और बिल हिस्ट्री", "डैशबोर्ड और रिपोर्ट"]
+    }
   }
 ];
 
