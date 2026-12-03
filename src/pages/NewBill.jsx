@@ -70,7 +70,10 @@ const TEXT = {
     removeItem: "आइटम हटाएँ",
     billingDetails: "बिल की अतिरिक्त जानकारी",
     billingDetailsDesc: "बनाने का शुल्क और छूट पूरे बिल पर एक बार लागू होगी।",
-    making: "मेकिंग चार्ज / नग (₹)",
+    making: "मेकिंग चार्ज",
+    makingPlaceholder: "मेकिंग चार्ज दर्ज करें",
+    makingFixed: "रुपये / नग",
+    makingPercentage: "प्रतिशत (%)",
     wholeBill: "पूरे बिल पर",
     offer: "छूट / ऑफर",
     addItemFirst: "पहले कम से कम एक आभूषण बिल में जोड़ें।",
@@ -123,7 +126,6 @@ const TEXT = {
     hsn: "HSN कोड",
     sku: "आइटम कोड / SKU",
     huid: "HUID / हॉलमार्क नंबर",
-    makingPlaceholder: "₹ प्रति नग",
     otherCharges: "अन्य चार्ज / नग (₹)",
     otherChargesPlaceholder: "₹ प्रति नग",
     itemBreakup: "आइटम का मूल्य विवरण",
@@ -192,7 +194,10 @@ const TEXT = {
     removeItem: "Remove item",
     billingDetails: "Additional Billing Details",
     billingDetailsDesc: "Offer is deducted once from the combined bill total. GST is calculated item-wise; making and other charges are fixed rupee amounts.",
-    making: "Making Charges / Piece (₹)",
+    making: "Making Charges",
+    makingPlaceholder: "Enter making charges",
+    makingFixed: "Fixed / Piece (₹)",
+    makingPercentage: "Percentage (%)",
     wholeBill: "Whole bill",
     offer: "Discount / Offer",
     addItemFirst: "Add at least one jewellery item to continue.",
@@ -245,7 +250,6 @@ const TEXT = {
     hsn: "HSN Code",
     sku: "Item Code / SKU",
     huid: "HUID / Hallmark No.",
-    makingPlaceholder: "₹ per piece",
     otherCharges: "Other Charges / Piece (₹)",
     otherChargesPlaceholder: "₹ per piece",
     itemBreakup: "Item Price Breakup",
@@ -575,6 +579,7 @@ function NewBill() {
   const [rate, setRate] = useState("");
   const [rateUnit, setRateUnit] = useState("10g");
   const [itemMaking, setItemMaking] = useState("");
+  const [itemMakingMode, setItemMakingMode] = useState("fixed");
   const [itemOtherCharges, setItemOtherCharges] = useState("");
   const [itemGstRate, setItemGstRate] = useState("");
   const [gstDialogOpen, setGstDialogOpen] = useState(false);
@@ -755,9 +760,27 @@ function NewBill() {
     return (itemWeight * itemRate) / divisor;
   }, []);
 
+  // Making charges:
+  // Fixed mode = entered amount × quantity
+  // Percentage mode = percentage of metal value only
+  const getMakingValue = useCallback((line, metalValue) => {
+    const makingRate = toAmount(line.makingCharges);
+
+    if (line.makingMode === "percentage") {
+      return metalValue * (makingRate / 100);
+    }
+
+    // Old bills without makingMode remain fixed per piece.
+    return makingRate * (Number(line.quantity) || 0);
+  }, []);
+
   const makingAmount = useMemo(
-    () => items.reduce((sum, line) => sum + toAmount(line.makingCharges) * (Number(line.quantity) || 0), 0),
-    [items]
+    () =>
+      items.reduce((sum, line) => {
+        const metalValue = getItemAmount(line);
+        return sum + getMakingValue(line, metalValue);
+      }, 0),
+    [items, getItemAmount, getMakingValue]
   );
 
   const otherChargesAmount = useMemo(
@@ -778,7 +801,7 @@ function NewBill() {
   const lineDetails = useMemo(() => items.map((line) => {
     const metalValue = getItemAmount(line);
     const itemQuantity = Number(line.quantity) || 0;
-    const makingValue = toAmount(line.makingCharges) * itemQuantity;
+    const makingValue = getMakingValue(line, metalValue);
     const otherValue = toAmount(line.otherCharges) * itemQuantity;
     const beforeTax = metalValue + makingValue + otherValue;
     const lineGstRate = line.gstRate === null || line.gstRate === undefined || line.gstRate === ""
@@ -795,7 +818,7 @@ function NewBill() {
       gstAmount: lineGstAmount,
       total: beforeTax + lineGstAmount,
     };
-  }), [items, getItemAmount, shopProfile.gstRate]);
+  }), [items, getItemAmount, getMakingValue, shopProfile.gstRate]);
 
   // GST is calculated separately for each item using that item's selected GST rate.
   const gstRate = shopProfile.gstRate === null || shopProfile.gstRate === undefined
@@ -805,16 +828,30 @@ function NewBill() {
   const grandTotal = Math.max(0, subtotal + gstAmount);
   const gstEnabled = gstAmount > 0;
 
-  const getLineDetails = (line) =>
-    lineDetails.find((detail) => detail.id === line.id) || {
-      metalValue: getItemAmount(line),
-      makingValue: toAmount(line.makingCharges) * (Number(line.quantity) || 0),
-      otherValue: toAmount(line.otherCharges) * (Number(line.quantity) || 0),
+  const getLineDetails = (line) => {
+    const existingDetail = lineDetails.find(
+      (detail) => detail.id === line.id
+    );
+
+    if (existingDetail) return existingDetail;
+
+    const metalValue = getItemAmount(line);
+    const makingValue = getMakingValue(line, metalValue);
+    const otherValue =
+      toAmount(line.otherCharges) * (Number(line.quantity) || 0);
+
+    const beforeTax = metalValue + makingValue + otherValue;
+
+    return {
+      metalValue,
+      makingValue,
+      otherValue,
       gstRate: toAmount(line.gstRate || shopProfile.gstRate || 0),
       gstAmount: 0,
-      beforeTax: getItemAmount(line) + toAmount(line.makingCharges) * (Number(line.quantity) || 0) + toAmount(line.otherCharges) * (Number(line.quantity) || 0),
-      total: getItemAmount(line) + toAmount(line.makingCharges) * (Number(line.quantity) || 0) + toAmount(line.otherCharges) * (Number(line.quantity) || 0),
+      beforeTax,
+      total: beforeTax,
     };
+  };
 
   const receivedAmount = Math.min(toAmount(paidAmount), grandTotal);
   const balanceAmount = Math.max(0, grandTotal - receivedAmount);
@@ -877,6 +914,7 @@ function NewBill() {
     setRate("");
     setRateUnit(value === "gold" ? "10g" : "1kg");
     setItemMaking("");
+    setItemMakingMode("fixed");
     setItemOtherCharges("");
     setItemGstRate(shopProfile.gstRate === null || shopProfile.gstRate === undefined ? "" : String(shopProfile.gstRate));
     setHsnCode("");
@@ -965,6 +1003,18 @@ function NewBill() {
       return;
     }
 
+    if (
+      itemMakingMode === "percentage" &&
+      toAmount(itemMaking) > 100
+    ) {
+      window.alert(
+        language === "hi"
+          ? "मेकिंग चार्ज प्रतिशत 100% से अधिक नहीं हो सकता।"
+          : "Making charge percentage cannot exceed 100%."
+      );
+      return;
+    }
+
     const selectedRateKey =
       metal === "gold"
         ? `gold-${carat}`
@@ -981,6 +1031,7 @@ function NewBill() {
       rateUnit,
       rateKey: selectedRateKey,
       makingCharges: toAmount(itemMaking),
+      makingMode: itemMakingMode,
       otherCharges: toAmount(itemOtherCharges),
       gstRate: itemGstRate === "" ? (shopProfile.gstRate ?? null) : toAmount(itemGstRate),
       hsnCode: hsnCode.trim(),
@@ -998,6 +1049,7 @@ function NewBill() {
         Number(line.rate) === newLine.rate &&
         (line.rateUnit || (line.metal === "gold" ? "10g" : "1kg")) === newLine.rateUnit &&
         Number(line.makingCharges || 0) === newLine.makingCharges &&
+        (line.makingMode || "fixed") === newLine.makingMode &&
         Number(line.otherCharges || 0) === newLine.otherCharges &&
         Number(line.gstRate ?? shopProfile.gstRate ?? 0) === Number(newLine.gstRate) &&
         String(line.hsnCode || "") === newLine.hsnCode &&
@@ -1039,6 +1091,7 @@ function NewBill() {
     setRate("");
     setRateUnit(metal === "gold" ? "10g" : "1kg");
     setItemMaking("");
+    setItemMakingMode("fixed");
     setItemOtherCharges("");
     setItemGstRate(shopProfile.gstRate === null || shopProfile.gstRate === undefined ? "" : String(shopProfile.gstRate));
     setHsnCode("");
@@ -1228,13 +1281,35 @@ ${clone.outerHTML}
         rateUnit: line.rateUnit || (line.metal === "gold" ? "10g" : "1kg"),
         amount: detail.metalValue,
         makingCharges: detail.makingValue,
-        makingChargesPerPiece: toAmount(line.makingCharges),
+
+        // Preserve entered value and its calculation mode.
+        makingChargesPerPiece:
+          line.makingMode === "percentage"
+            ? 0
+            : toAmount(line.makingCharges),
+
+        makingMode: line.makingMode || "fixed",
+        makingChargesRate: toAmount(line.makingCharges),
         otherCharges: detail.otherValue,
         otherChargesPerPiece: toAmount(line.otherCharges),
         chargesBreakdown: {
           metalValue: detail.metalValue,
-          makingPerPiece: toAmount(line.makingCharges),
+
+          makingMode: line.makingMode || "fixed",
+          makingRate: toAmount(line.makingCharges),
+
+          makingPerPiece:
+            line.makingMode === "percentage"
+              ? 0
+              : toAmount(line.makingCharges),
+
+          makingPercentage:
+            line.makingMode === "percentage"
+              ? toAmount(line.makingCharges)
+              : 0,
+
           makingTotal: detail.makingValue,
+
           otherPerPiece: toAmount(line.otherCharges),
           otherTotal: detail.otherValue,
         },
@@ -1912,11 +1987,25 @@ ${clone.outerHTML}
 
               <div className="field">
                 <label>{t.making}</label>
+
+                <select
+                  value={itemMakingMode}
+                  onChange={(event) => setItemMakingMode(event.target.value)}
+                >
+                  <option value="fixed">{t.makingFixed}</option>
+                  <option value="percentage">{t.makingPercentage}</option>
+                </select>
+
                 <input
                   type="number"
                   min="0"
+                  max={itemMakingMode === "percentage" ? "100" : undefined}
                   step="0.01"
-                  placeholder={t.makingPlaceholder}
+                  placeholder={
+                    itemMakingMode === "percentage"
+                      ? "%"
+                      : t.makingPlaceholder
+                  }
                   value={itemMaking}
                   onChange={(event) => setItemMaking(event.target.value)}
                 />
@@ -2034,7 +2123,15 @@ ${clone.outerHTML}
 
                       <div className="added-item-breakup">
                         <div><span>{t.metalValue}</span><strong>₹ {formatMoney(detail.metalValue)}</strong></div>
-                        <div><span>{t.making}</span><strong>₹ {formatMoney(detail.makingValue)}</strong></div>
+                        <div>
+                          <span>
+                            {t.making}
+                            {line.makingMode === "percentage"
+                              ? ` (${formatMoney(line.makingCharges)}%)`
+                              : ` (₹${formatMoney(line.makingCharges)} / ${t.pieces})`}
+                          </span>
+                          <strong>₹ {formatMoney(detail.makingValue)}</strong>
+                        </div>
                         <div><span>{t.otherCharges}</span><strong>₹ {formatMoney(detail.otherValue)}</strong></div>
                         {detail.gstRate > 0 && <div><span>{t.gst} ({detail.gstRate}%)</span><strong>₹ {formatMoney(detail.gstAmount)}</strong></div>}
                         <div><span>{t.rate} ({getRateUnitLabel(line.rateUnit, line.metal, language)})</span><strong>₹ {formatMoney(line.rate, 0)}</strong></div>
@@ -2062,9 +2159,11 @@ ${clone.outerHTML}
             <span>04</span>
             <div>
               <h3>{t.billingDetails}</h3>
-              <p>{language === "hi"
-                ? "ऑफर पूरे बिल से एक बार घटेगा। GST हर आइटम की चुनी हुई दर से लगेगा; मेकिंग और अन्य चार्ज रुपये में हैं।"
-                : "Offer is deducted once from the combined bill total. GST is calculated item-wise; making and other charges are fixed rupee amounts."}</p>
+              <p>
+                {language === "hi"
+                  ? "ऑफर पूरे बिल से एक बार घटेगा। GST हर आइटम की चुनी हुई दर से लगेगा। मेकिंग चार्ज रुपये प्रति नग या केवल मेटल वैल्यू के प्रतिशत के रूप में लगाया जा सकता है।"
+                  : "Offer is deducted once from the combined bill total. GST is calculated item-wise. Making charges can be entered as a fixed amount per piece or as a percentage of metal value only."}
+              </p>
             </div>
           </div>
 
@@ -2274,7 +2373,17 @@ ${clone.outerHTML}
                 <div className="print-item-cell"><span className="print-cell-label">{t.rate} ({getRateUnitLabel(line.rateUnit, line.metal, language)})</span><strong>₹{formatMoney(line.rate, 0)}</strong></div>
                 {line.carat && <div className="print-item-cell"><span className="print-cell-label">{t.purity}</span><strong>{line.carat}</strong></div>}
                 <div className="print-item-cell"><span className="print-cell-label">{t.metalValue}</span><strong>₹{formatMoney(detail.metalValue)}</strong></div>
-                {detail.makingValue > 0 && <div className="print-item-cell"><span className="print-cell-label">{t.making}</span><strong>₹{formatMoney(detail.makingValue)}</strong></div>}
+                {detail.makingValue > 0 && (
+                  <div className="print-item-cell">
+                    <span className="print-cell-label">
+                      {t.making}
+                      {line.makingMode === "percentage"
+                        ? ` (${formatMoney(line.makingCharges)}%)`
+                        : ` (₹${formatMoney(line.makingCharges)} / ${t.pieces})`}
+                    </span>
+                    <strong>₹{formatMoney(detail.makingValue)}</strong>
+                  </div>
+                )}
                 {detail.otherValue > 0 && <div className="print-item-cell"><span className="print-cell-label">{t.otherCharges}</span><strong>₹{formatMoney(detail.otherValue)}</strong></div>}
                 {detail.gstRate > 0 && <div className="print-item-cell print-item-gst"><span className="print-cell-label">{t.gst} ({detail.gstRate}%)</span><strong>₹{formatMoney(detail.gstAmount)}</strong></div>}
                 {codeParts.length > 0 && <div className="print-item-cell print-item-codes" title={codeParts.join(" · ")}><span className="print-cell-label">{t.hsn} / SKU / HUID</span><strong>{codeParts.join(" · ")}</strong></div>}

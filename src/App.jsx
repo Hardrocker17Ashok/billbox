@@ -9,6 +9,7 @@ import {
 import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
+import Subscription from "./pages/Subscription";
 
 import { auth, db } from "./firebase";
 
@@ -21,7 +22,6 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import NewBill from "./pages/NewBill";
 import BillHistory from "./pages/BillHistory";
-import TodaySales from "./pages/TodaySales";
 import CustomerLedger from "./pages/CustomerLedger";
 import PendingBills from "./pages/PendingBills";
 
@@ -228,14 +228,7 @@ function AppContent() {
           }
         />
 
-        <Route
-          path="/today-sales"
-          element={
-            <ProtectedRoute user={user} authReady={appReady}>
-              <TodaySales />
-            </ProtectedRoute>
-          }
-        />
+      
 
         {/* Customer Ledger Route */}
         <Route
@@ -253,6 +246,16 @@ function AppContent() {
           element={
             <ProtectedRoute user={user} authReady={appReady}>
               <PendingBills />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Subscription Route */}
+        <Route
+          path="/subscription"
+          element={
+            <ProtectedRoute user={user} authReady={appReady}>
+              <Subscription />
             </ProtectedRoute>
           }
         />
