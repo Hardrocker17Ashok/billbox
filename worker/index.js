@@ -1,4 +1,6 @@
 
+import puppeteer from "@cloudflare/puppeteer";
+
 let cachedJwks = null;
 let jwksExpiresAt = 0;
 
@@ -7,7 +9,8 @@ const JSON_HEADERS = {
   "Cache-Control": "no-store",
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, X-Firebase-Auth",
+  "Access-Control-Allow-Headers":
+    "Authorization, Content-Type, Accept, X-Firebase-Auth",
 };
 
 function json(data, status = 200) {
@@ -21,14 +24,17 @@ function decodeBase64Url(value) {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
   const binary = atob(padded);
+
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
 function encodeBase64Url(bytes) {
   let binary = "";
+
   for (const byte of new Uint8Array(bytes)) {
     binary += String.fromCharCode(byte);
   }
+
   return btoa(binary)
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
@@ -75,6 +81,7 @@ async function verifyFirebaseIdToken(request, projectId) {
   if (!token) {
     throw new Error("Missing Firebase authentication token.");
   }
+
   const parts = token.split(".");
 
   if (parts.length !== 3) {
@@ -188,6 +195,10 @@ async function verifyInvoiceLink(secret, value, signature) {
   );
 }
 
+// ========================================
+// CHROMIUM PDF GENERATION + R2 UPLOAD
+// ========================================
+
 async function uploadInvoice(request, env, url) {
   if (!env.INVOICES_BUCKET) {
     return json({
@@ -210,6 +221,13 @@ async function uploadInvoice(request, env, url) {
     }, 500);
   }
 
+  if (!env.BROWSER) {
+    return json({
+      success: false,
+      error: "Cloudflare Browser binding BROWSER is missing.",
+    }, 500);
+  }
+
   let uid;
 
   try {
@@ -227,10 +245,10 @@ async function uploadInvoice(request, env, url) {
 
   const contentType = request.headers.get("Content-Type") || "";
 
-  if (!contentType.toLowerCase().includes("application/pdf")) {
+  if (!contentType.toLowerCase().includes("application/json")) {
     return json({
       success: false,
-      error: "Expected an application/pdf request body.",
+      error: "Expected application/json request body.",
     }, 415);
   }
 
@@ -238,73 +256,174 @@ async function uploadInvoice(request, env, url) {
     request.headers.get("Content-Length") || 0
   );
 
-  if (contentLength > 8 * 1024 * 1024) {
+  if (contentLength > 2 * 1024 * 1024) {
     return json({
       success: false,
-      error: "PDF exceeds the 8 MB upload limit.",
+      error: "Invoice HTML exceeds the 2 MB limit.",
     }, 413);
   }
 
-  const pdfBytes = await request.arrayBuffer();
+  let body;
 
-  if (
-    pdfBytes.byteLength < 100 ||
-    pdfBytes.byteLength > 8 * 1024 * 1024
-  ) {
+  try {
+    body = await request.json();
+  } catch {
     return json({
       success: false,
-      error: "PDF is empty or exceeds the 8 MB upload limit.",
-    }, 413);
-  }
-
-  const prefix = new TextDecoder().decode(
-    pdfBytes.slice(0, 5)
-  );
-
-  if (prefix !== "%PDF-") {
-    return json({
-      success: false,
-      error: "Uploaded file is not a valid PDF.",
+      error: "Invalid JSON request.",
     }, 400);
   }
 
-  const id = crypto.randomUUID();
-  const objectKey = `invoices/${id}.pdf`;
+  const html = body?.html;
 
-  await env.INVOICES_BUCKET.put(objectKey, pdfBytes, {
-    httpMetadata: {
-      contentType: "application/pdf",
-      contentDisposition:
-        'inline; filename="billbox-invoice.pdf"',
-      cacheControl: "private, max-age=0, no-cache",
-    },
-    customMetadata: {
-      ownerId: uid,
-      createdAt: new Date().toISOString(),
-    },
-  });
+  if (
+    typeof html !== "string" ||
+    !html.trim() ||
+    new TextEncoder().encode(html).byteLength > 2 * 1024 * 1024 ||
+    !/class=["'][^"']*\bprint-invoice\b/i.test(html)
+  ) {
+    return json({
+      success: false,
+      error: "Invalid invoice HTML.",
+    }, 400);
+  }
 
-  const expires =
-    Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
+  let browser;
 
-  const signedValue = `${objectKey}\n${expires}`;
+  try {
+    // Launch Cloudflare Browser Run
+    browser = await puppeteer.launch(env.BROWSER);
 
-  const signature = await hmacSignature(
-    env.INVOICE_LINK_SECRET,
-    signedValue
-  );
+    const page = await browser.newPage();
 
-  const pdfUrl =
-    `${url.origin}/api/invoices/${id}.pdf?expires=${expires}&sig=${signature}`;
+    await page.setViewport({
+      width: 1200,
+      height: 1600,
+      deviceScaleFactor: 1,
+    });
 
-  return json({
-    success: true,
-    message: "Invoice PDF uploaded successfully.",
-    fileName: objectKey,
-    pdfUrl,
-    previewUrl: pdfUrl,
-  });
+    // Apply print CSS
+    await page.emulateMediaType("print");
+
+    // Load original invoice HTML
+    await page.setContent(html, {
+      waitUntil: "networkidle0",
+      timeout: 30000,
+    });
+
+    // Wait for fonts and images
+    await page.evaluate(async () => {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+
+      await Promise.all(
+        Array.from(document.images).map((img) => {
+          if (img.complete) {
+            return Promise.resolve();
+          }
+
+          return new Promise((resolve) => {
+            img.onload = resolve;
+            img.onerror = resolve;
+          });
+        })
+      );
+    });
+
+    // Generate real vector PDF using Chromium
+    const pdfBytes = await page.pdf({
+      format: "A4",
+      printBackground: true,
+      preferCSSPageSize: true,
+      displayHeaderFooter: false,
+    });
+
+    if (
+      !pdfBytes ||
+      pdfBytes.byteLength < 100 ||
+      pdfBytes.byteLength > 8 * 1024 * 1024
+    ) {
+      return json({
+        success: false,
+        error: "Generated PDF is empty or exceeds 8 MB.",
+      }, 413);
+    }
+
+    const prefix = new TextDecoder().decode(
+      pdfBytes.slice(0, 5)
+    );
+
+    if (prefix !== "%PDF-") {
+      return json({
+        success: false,
+        error: "Chromium generated an invalid PDF.",
+      }, 500);
+    }
+
+    // Upload generated PDF to existing R2 bucket
+    const id = crypto.randomUUID();
+    const objectKey = `invoices/${id}.pdf`;
+
+    await env.INVOICES_BUCKET.put(objectKey, pdfBytes, {
+      httpMetadata: {
+        contentType: "application/pdf",
+        contentDisposition:
+          'inline; filename="billbox-invoice.pdf"',
+        cacheControl: "private, max-age=0, no-cache",
+      },
+      customMetadata: {
+        ownerId: uid,
+        createdAt: new Date().toISOString(),
+      },
+    });
+
+    // Generate existing 7-day signed URL
+    const expires =
+      Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60;
+
+    const signedValue = `${objectKey}\n${expires}`;
+
+    const signature = await hmacSignature(
+      env.INVOICE_LINK_SECRET,
+      signedValue
+    );
+
+    const pdfUrl =
+      `${url.origin}/api/invoices/${id}.pdf?expires=${expires}&sig=${signature}`;
+
+    return json({
+      success: true,
+      message: "Invoice PDF generated and uploaded successfully.",
+      fileName: objectKey,
+      pdfUrl,
+      previewUrl: pdfUrl,
+    });
+
+  } catch (error) {
+    console.error("Invoice PDF generation failed:", error);
+
+    return json({
+      success: false,
+      error: "Invoice PDF generation failed.",
+      details: error?.message || "Unknown error.",
+    }, 500);
+
+  } finally {
+    // Always close browser to avoid consuming extra Browser Run time
+    if (browser) {
+      try {
+        await browser.close();
+      } catch (closeError) {
+        console.error("Browser close failed:", closeError);
+      }
+    }
+  }
 }
+
+// ========================================
+// EXISTING INVOICE RETRIEVAL
+// ========================================
 
 async function serveInvoice(request, env, url, id) {
   if (!env.INVOICES_BUCKET || !env.INVOICE_LINK_SECRET) {
@@ -379,6 +498,10 @@ async function serveInvoice(request, env, url, id) {
   return new Response(object.body, { headers });
 }
 
+// ========================================
+// MAIN WORKER ROUTER
+// ========================================
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -398,7 +521,7 @@ export default {
           message: "Cloudflare Invoice API is available.",
           route: "/api/upload-invoice",
           methods: ["POST"],
-          upload: "application/pdf",
+          upload: "application/json (invoice HTML)",
         });
       }
 
