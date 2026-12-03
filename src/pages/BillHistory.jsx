@@ -10,6 +10,7 @@ import {
   getDocs,
   query,
   where,
+  writeBatch,
 } from "firebase/firestore";
 
 import { auth, db } from "../firebase";
@@ -124,6 +125,21 @@ const TEXT = {
     gstin: "GSTIN",
     phoneLabel: "फोन",
     noShopProfile: "शॉप प्रोफाइल उपलब्ध नहीं है।",
+    pakkaBills: "पक्का बिल",
+    kacchaBills: "कच्चा बिल",
+    selected: "चुने गए",
+    selectAll: "सभी चुनें",
+    clearSelection: "चयन हटाएँ",
+    deleteSelected: "चुने हुए बिल हटाएँ",
+    deleteBill: "बिल हटाएँ",
+    confirmDeleteTitle: "बिल डिलीट करने की पुष्टि करें",
+    confirmDeleteMessage: "चुने गए बिल स्थायी रूप से डेटाबेस से हट जाएंगे। यह कार्रवाई वापस नहीं की जा सकती।",
+    confirmDelete: "हाँ, डिलीट करें",
+    cancelDelete: "रद्द करें",
+    deleting: "डिलीट हो रहा है...",
+    deleteSuccess: "बिल सफलतापूर्वक डिलीट हो गए।",
+    deleteError: "बिल डिलीट नहीं हो सके। कृपया Firestore delete permissions जाँचें।",
+    noSelection: "पहले बिल चुनें।",
   },
 
   en: {
@@ -223,8 +239,29 @@ const TEXT = {
     gstin: "GSTIN",
     phoneLabel: "Phone",
     noShopProfile: "Shop profile is unavailable.",
+    pakkaBills: "Pakka Bills",
+    kacchaBills: "Kaccha Bills",
+    selected: "selected",
+    selectAll: "Select all",
+    clearSelection: "Clear selection",
+    deleteSelected: "Delete selected",
+    deleteBill: "Delete bill",
+    confirmDeleteTitle: "Confirm bill deletion",
+    confirmDeleteMessage: "The selected bills will be permanently deleted from the database. This action cannot be undone.",
+    confirmDelete: "Yes, delete",
+    cancelDelete: "Cancel",
+    deleting: "Deleting...",
+    deleteSuccess: "Bills deleted successfully.",
+    deleteError: "Could not delete bills. Please check Firestore delete permissions.",
+    noSelection: "Select bills first.",
   },
 };
+
+function getBillCategory(bill) {
+  return String(bill?.billType || "").toLowerCase() === "tax"
+    ? "pakka"
+    : "kaccha";
+}
 
 function BillHistory() {
   const navigate = useNavigate();
@@ -246,6 +283,11 @@ function BillHistory() {
   const [metalFilter, setMetalFilter] = useState("all");
 
   const [selectedBill, setSelectedBill] = useState(null);
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [selectedBillIds, setSelectedBillIds] = useState([]);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteNotice, setDeleteNotice] = useState("");
   const language =
     shopProfile.language === "en" ? "en" : "hi";
 
@@ -605,7 +647,92 @@ function BillHistory() {
     metalFilter,
   ]);
 
-  const totalFilteredAmount = filteredBills.reduce(
+  // Existing billType values are preserved: "tax" = Pakka, other/estimate = Kaccha.
+  const categoryBills = useMemo(() => {
+    if (activeCategory === "all") return filteredBills;
+    return filteredBills.filter((bill) => getBillCategory(bill) === activeCategory);
+  }, [filteredBills, activeCategory]);
+
+  const categoryCounts = useMemo(() => ({
+    all: filteredBills.length,
+    pakka: filteredBills.filter((bill) => getBillCategory(bill) === "pakka").length,
+    kaccha: filteredBills.filter((bill) => getBillCategory(bill) === "kaccha").length,
+  }), [filteredBills]);
+
+  const visibleBillIds = categoryBills.map((bill) => bill.id);
+  const allVisibleSelected =
+    visibleBillIds.length > 0 &&
+    visibleBillIds.every((id) => selectedBillIds.includes(id));
+
+  const toggleBillSelection = (billId) => {
+    setSelectedBillIds((current) =>
+      current.includes(billId)
+        ? current.filter((id) => id !== billId)
+        : [...current, billId]
+    );
+  };
+
+  const toggleSelectAllVisible = () => {
+    setSelectedBillIds((current) => {
+      if (allVisibleSelected) {
+        return current.filter((id) => !visibleBillIds.includes(id));
+      }
+      return [...new Set([...current, ...visibleBillIds])];
+    });
+  };
+
+  const openDeleteConfirmation = () => {
+    if (!selectedBillIds.length) {
+      setDeleteNotice(t.noSelection);
+      return;
+    }
+    setDeleteNotice("");
+    setShowDeleteConfirm(true);
+  };
+
+  const handleDeleteSelected = async () => {
+    if (!user?.uid || !selectedBillIds.length || deleteLoading) return;
+
+    const billsToDelete = bills.filter(
+      (bill) => selectedBillIds.includes(bill.id) && bill.ownerId === user.uid
+    );
+
+    if (!billsToDelete.length || billsToDelete.length !== selectedBillIds.length) {
+      setDeleteNotice(t.deleteError);
+      setShowDeleteConfirm(false);
+      return;
+    }
+
+    setDeleteLoading(true);
+    setDeleteNotice("");
+
+    try {
+      // Firestore batches are limited to 500 operations; use safe chunks.
+      for (let index = 0; index < billsToDelete.length; index += 450) {
+        const chunk = billsToDelete.slice(index, index + 450);
+        const batch = writeBatch(db);
+        chunk.forEach((bill) => {
+          batch.delete(doc(db, "bills", bill.id));
+        });
+        await batch.commit();
+      }
+
+      const deletedIds = new Set(billsToDelete.map((bill) => bill.id));
+      setBills((current) => current.filter((bill) => !deletedIds.has(bill.id)));
+      setSelectedBillIds((current) => current.filter((id) => !deletedIds.has(id)));
+      if (selectedBill && deletedIds.has(selectedBill.id)) setSelectedBill(null);
+      setShowDeleteConfirm(false);
+      setDeleteNotice(t.deleteSuccess);
+    } catch (deleteError) {
+      console.error("Bill deletion error:", deleteError);
+      setDeleteNotice(t.deleteError);
+      setShowDeleteConfirm(false);
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  const totalFilteredAmount = categoryBills.reduce(
     (total, bill) => total + Number(bill.grandTotal || 0),
     0
   );
@@ -881,11 +1008,47 @@ function BillHistory() {
                 </div>
 
                 <span className="result-count">
-                  {filteredBills.length} {t.billCount}
+                  {categoryBills.length} {t.billCount}
                 </span>
               </div>
 
-              {filteredBills.length === 0 && (
+              <div className="bill-category-tabs" role="tablist" aria-label={t.billType}>
+                <button type="button" className={activeCategory === "all" ? "active" : ""} onClick={() => setActiveCategory("all")}>
+                  {t.allBills}<span>{categoryCounts.all}</span>
+                </button>
+                <button type="button" className={activeCategory === "pakka" ? "active pakka" : ""} onClick={() => setActiveCategory("pakka")}>
+                  {t.pakkaBills}<span>{categoryCounts.pakka}</span>
+                </button>
+                <button type="button" className={activeCategory === "kaccha" ? "active kaccha" : ""} onClick={() => setActiveCategory("kaccha")}>
+                  {t.kacchaBills}<span>{categoryCounts.kaccha}</span>
+                </button>
+              </div>
+
+              {categoryBills.length > 0 && (
+                <div className="bill-selection-toolbar">
+                  <label className="select-all-control">
+                    <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} />
+                    <span>{t.selectAll}</span>
+                  </label>
+                  <div className="selection-actions">
+                    <span>{selectedBillIds.length} {t.selected}</span>
+                    <button type="button" className="selection-clear" onClick={() => setSelectedBillIds([])} disabled={!selectedBillIds.length}>
+                      {t.clearSelection}
+                    </button>
+                    <button type="button" className="selection-delete" onClick={openDeleteConfirmation} disabled={!selectedBillIds.length || deleteLoading}>
+                      {t.deleteSelected}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {deleteNotice && (
+                <div className={`bill-delete-notice ${deleteNotice === t.deleteSuccess ? "success" : "error"}`} role="status">
+                  {deleteNotice}
+                </div>
+              )}
+
+              {categoryBills.length === 0 && (
                 <div className="history-state empty-state">
                   <div className="empty-icon">▤</div>
                   <strong>{t.noBills}</strong>
@@ -893,9 +1056,9 @@ function BillHistory() {
                 </div>
               )}
 
-              {filteredBills.length > 0 && (
+              {categoryBills.length > 0 && (
                 <div className="bills-list">
-                  {filteredBills.map((bill) => {
+                  {categoryBills.map((bill) => {
                     const billItems = getBillItems(bill);
                     const firstItem = billItems[0];
 
@@ -904,6 +1067,15 @@ function BillHistory() {
                     ).toLowerCase();
 
                     return (
+                      <div className="bill-row-shell" key={`row-${bill.id}`}>
+                        <label className="bill-row-select" onClick={(event) => event.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={selectedBillIds.includes(bill.id)}
+                            onChange={() => toggleBillSelection(bill.id)}
+                            aria-label={`${t.selectAll} ${bill.billNumber || bill.id}`}
+                          />
+                        </label>
                       <article
                         className="bill-card"
                         key={bill.id}
@@ -924,6 +1096,9 @@ function BillHistory() {
                             <strong>
                               #{bill.billNumber || bill.id.slice(0, 7)}
                             </strong>
+                            <small className={`bill-category-badge ${getBillCategory(bill)}`}>
+                              {getBillCategory(bill) === "pakka" ? t.pakkaBills : t.kacchaBills}
+                            </small>
                           </div>
 
                           <div className="bill-customer">
@@ -978,6 +1153,7 @@ function BillHistory() {
                           </div>
                         </div>
                       </article>
+                      </div>
                     );
                   })}
                 </div>
@@ -998,6 +1174,28 @@ function BillHistory() {
           © {new Date().getFullYear()} {shopProfile.shopName || "BillBox"}
         </small>
       </footer>
+
+      {showDeleteConfirm && (
+        <div className="bill-delete-overlay" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !deleteLoading) setShowDeleteConfirm(false);
+        }}>
+          <section className="bill-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="bill-delete-title">
+            <div className="bill-delete-icon">!</div>
+            <span className="bill-delete-eyebrow">BILLBOX • {t.billHistory || "BILL HISTORY"}</span>
+            <h2 id="bill-delete-title">{t.confirmDeleteTitle}</h2>
+            <p>{t.confirmDeleteMessage}</p>
+            <strong className="bill-delete-count">{selectedBillIds.length} {t.selected}</strong>
+            <div className="bill-delete-dialog-actions">
+              <button type="button" className="bill-delete-cancel" onClick={() => setShowDeleteConfirm(false)} disabled={deleteLoading}>
+                {t.cancelDelete}
+              </button>
+              <button type="button" className="bill-delete-confirm" onClick={handleDeleteSelected} disabled={deleteLoading}>
+                {deleteLoading ? t.deleting : t.confirmDelete}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* PREMIUM BILL DETAILS MODAL */}
       {selectedBill && (

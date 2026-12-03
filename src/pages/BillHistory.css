@@ -2420,3 +2420,330 @@
     font-size: 10px !important;
   }
 }
+
+
+/* =========================================================
+   PAKKA / KACCHA CATEGORIES & BULK BILL MANAGEMENT
+   ========================================================= */
+
+.bill-category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 0 0 16px;
+}
+
+.bill-category-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 15px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.bill-category-tabs button:hover,
+.bill-category-tabs button.active {
+  color: var(--gold-light);
+  border-color: var(--gold);
+  background: var(--surface-2);
+}
+
+.bill-category-tabs button span {
+  min-width: 21px;
+  height: 21px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border-radius: 20px;
+  background: rgba(197, 160, 91, .12);
+  color: var(--gold-light);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.bill-selection-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0 0 14px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.select-all-control,
+.bill-row-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.select-all-control input,
+.bill-row-select input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.selection-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.selection-actions > span {
+  color: var(--gold-light);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.selection-actions button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.selection-clear {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.selection-delete {
+  border: 1px solid rgba(190, 83, 73, .5);
+  background: rgba(160, 54, 48, .10);
+  color: #d98c83;
+}
+
+.selection-actions button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.bill-row-shell {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+}
+
+.bill-row-select {
+  width: 30px;
+  min-height: 42px;
+}
+
+.bill-row-shell .bill-card {
+  min-width: 0;
+}
+
+.bill-delete-notice {
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+
+.bill-delete-notice.success {
+  border: 1px solid rgba(76, 150, 105, .28);
+  background: rgba(76, 150, 105, .08);
+  color: #75bd91;
+}
+
+.bill-delete-notice.error {
+  border: 1px solid rgba(190, 83, 73, .28);
+  background: rgba(190, 83, 73, .08);
+  color: #d98c83;
+}
+
+.bill-delete-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(4, 4, 3, .78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.bill-delete-dialog {
+  width: min(440px, 100%);
+  padding: 30px;
+  border: 1px solid rgba(197, 160, 91, .42);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .4);
+  animation: detailsModalIn .22s ease;
+}
+
+.bill-delete-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 15px;
+  border: 1px solid rgba(190, 83, 73, .45);
+  border-radius: 50%;
+  color: #d98c83;
+  background: rgba(190, 83, 73, .10);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.bill-delete-eyebrow {
+  color: var(--gold);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.bill-delete-dialog h2 {
+  margin: 10px 0 8px;
+  color: var(--text-strong);
+  font-size: 20px;
+  font-weight: 550;
+}
+
+.bill-delete-dialog p {
+  margin: 0 auto;
+  max-width: 340px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.bill-delete-count {
+  display: inline-block;
+  margin-top: 15px;
+  color: var(--gold-light);
+  font-size: 12px;
+}
+
+.bill-delete-dialog-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.bill-delete-dialog-actions button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.bill-delete-cancel {
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text);
+}
+
+.bill-delete-confirm {
+  border: 1px solid #a94d46;
+  background: #9e403b;
+  color: #fff;
+}
+
+.bill-delete-dialog-actions button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.bill-history-page[data-theme="light"] .bill-delete-dialog {
+  --surface: #fff;
+  --text: #292821;
+  --text-strong: #27251f;
+  --text-muted: #777268;
+  --border-strong: rgba(50, 43, 30, .16);
+}
+
+@media (max-width: 760px) {
+  .bill-row-shell {
+    grid-template-columns: 25px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .bill-selection-toolbar {
+    align-items: flex-start;
+  }
+
+  .selection-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .bill-delete-dialog {
+    padding: 24px 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .bill-category-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .bill-category-tabs button {
+    justify-content: center;
+    gap: 5px;
+    padding: 0 7px;
+    font-size: 10px;
+  }
+
+  .selection-actions button {
+    padding: 0 8px;
+    font-size: 10px;
+  }
+}
+
+
+.bill-number .bill-category-badge {
+  width: fit-content;
+  margin-top: 7px;
+  padding: 3px 7px;
+  border: 1px solid rgba(197, 160, 91, .28);
+  border-radius: 20px;
+  color: var(--gold-light);
+  background: rgba(197, 160, 91, .08);
+  font-size: 8px;
+  line-height: 1.2;
+  letter-spacing: .25px;
+  text-transform: none;
+}
+
+.bill-number .bill-category-badge.kaccha {
+  border-color: rgba(130, 145, 165, .28);
+  color: #9da9ba;
+  background: rgba(130, 145, 165, .08);
+}
