@@ -40,7 +40,7 @@ const jewelleryImages = [
     alt: "Elegant jewellery collection",
   },
   {
-    src: "/pexels-ebru-akal-1512857-12585697.jpg",
+    src: "/pexels-vikashkr50-27155550.jpg",
     alt: "Premium jewellery design",
   },
   {
