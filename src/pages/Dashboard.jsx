@@ -1214,7 +1214,7 @@ function Dashboard() {
                   <strong>
                     ₹{" "}
                     {metalRates.gold24 != null
-                      ? Number(metalRates.gold24 * 10).toLocaleString("en-IN")
+                      ? Number(metalRates.gold24).toLocaleString("en-IN")
                       : "--"}
                   </strong>
                   <small>{t.per10g}</small>
@@ -1224,7 +1224,7 @@ function Dashboard() {
                   <strong>
                     ₹{" "}
                     {metalRates.gold22 != null
-                      ? Number(metalRates.gold22 * 10).toLocaleString("en-IN")
+                      ? Number(metalRates.gold22).toLocaleString("en-IN")
                       : "--"}
                   </strong>
                   <small>{t.per10g}</small>
@@ -1234,7 +1234,7 @@ function Dashboard() {
                   <strong>
                     ₹{" "}
                     {metalRates.gold18 != null
-                      ? Number(metalRates.gold18 * 10).toLocaleString("en-IN")
+                      ? Number(metalRates.gold18).toLocaleString("en-IN")
                       : "--"}
                   </strong>
                   <small>{t.per10g}</small>
