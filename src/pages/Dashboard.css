@@ -4365,3 +4365,48 @@ html[data-theme="light"] .subscription-expired-card small {
 .dashboard-light .pending-bills-action {
   background: linear-gradient(135deg, rgba(197, 160, 91, 0.13), #fff);
 }
+
+
+
+/* ==========================================
+   HELP PAGE — REFINED PROFESSIONAL HEADING
+========================================== */
+
+.dashboard .help-hero-simple .help-hero-copy {
+  max-width: 680px;
+  margin-top: 34px;
+}
+
+.dashboard .help-hero-simple .help-hero-copy h1 {
+  max-width: 650px;
+  margin: 12px 0 14px;
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: clamp(28px, 3.2vw, 38px);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.7px;
+  text-wrap: balance;
+}
+
+.dashboard .help-hero-simple .help-hero-copy p {
+  max-width: 580px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+@media (max-width: 700px) {
+  .dashboard .help-hero-simple .help-hero-copy {
+    margin-top: 26px;
+  }
+
+  .dashboard .help-hero-simple .help-hero-copy h1 {
+    font-size: 27px;
+    line-height: 1.35;
+    letter-spacing: -0.4px;
+  }
+
+  .dashboard .help-hero-simple .help-hero-copy p {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+}

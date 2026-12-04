@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import Subscription from "./pages/Subscription";
+import LegalPolicies from "./components/LegalPolicies";
 
 import { auth, db } from "./firebase";
 
@@ -228,7 +229,7 @@ function AppContent() {
           }
         />
 
-      
+
 
         {/* Customer Ledger Route */}
         <Route
@@ -256,6 +257,16 @@ function AppContent() {
           element={
             <ProtectedRoute user={user} authReady={appReady}>
               <Subscription />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Legal & Policies Route */}
+        <Route
+          path="/legal"
+          element={
+            <ProtectedRoute user={user} authReady={appReady}>
+              <LegalPolicies />
             </ProtectedRoute>
           }
         />

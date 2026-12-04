@@ -2,6 +2,7 @@ import "./Dashboard.css";
 import { useNavigate } from "react-router-dom";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { signOut } from "firebase/auth";
+import LegalPolicies from "../components/LegalPolicies";
 
 import {
   collection,
@@ -293,6 +294,7 @@ function Dashboard() {
 
   const [showMenu, setShowMenu] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [showLegal, setShowLegal] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const profileWrapperRef = useRef(null);
   const [showSettings, setShowSettings] = useState(false);
@@ -519,7 +521,8 @@ function Dashboard() {
     setNotice("");
     setShowMenu(false);
     setShowHelp(false);
-    
+    setShowLegal(false);
+
     setShowSettings(true);
   };
 
@@ -531,9 +534,19 @@ function Dashboard() {
   const openHelpCentre = () => {
     setShowMenu(false);
     setShowSettings(false);
-   
+
     setShowHelp(true);
-    
+    setShowLegal(false);
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openLegalPolicies = () => {
+    setShowMenu(false);
+    setShowSettings(false);
+    setShowHelp(false);
+    setShowLegal(true);
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -824,7 +837,7 @@ function Dashboard() {
     };
   }, [user]);
 
-  
+
 
 
 
@@ -961,6 +974,17 @@ function Dashboard() {
 
                 <button
                   type="button"
+                  className="profile-action-button profile-privacy-button"
+                  onClick={openLegalPolicies}
+                >
+                  <span aria-hidden="true">♧</span>
+                  <span>
+                    {language === "en" ? "Privacy Policy" : "गोपनीयता नीति"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   className="logout-button"
                   onClick={handleLogout}
                 >
@@ -988,7 +1012,12 @@ function Dashboard() {
         </div>
       )}
 
-      {showHelp ? (
+      {showLegal ? (
+        <LegalPolicies
+          language={language}
+          onBack={() => setShowLegal(false)}
+        />
+      ) : showHelp ? (
         <main className="dashboard-content help-page-content">
           <section className="help-hero help-hero-simple">
             <button
@@ -1004,13 +1033,14 @@ function Dashboard() {
               <span className="help-eyebrow">BILLBOX CUSTOMER CARE</span>
               <h1>
                 {language === "en"
-                  ? "We're here to help."
-                  : "हम आपकी मदद के लिए यहाँ हैं।"}
+                  ? "We're here to support your business."
+                  : "आपके व्यवसाय की सहायता के लिए हम हमेशा तत्पर हैं।"}
               </h1>
+
               <p>
                 {language === "en"
-                  ? "Connect with our team for billing, account or technical support."
-                  : "बिलिंग, अकाउंट या तकनीकी सहायता के लिए हमारी टीम से संपर्क करें।"}
+                  ? "Get expert assistance with your BillBox account, billing and technical queries."
+                  : "अपने BillBox अकाउंट, बिलिंग और तकनीकी समस्याओं के लिए हमारी टीम से सहायता प्राप्त करें।"}
               </p>
             </div>
           </section>
@@ -1050,15 +1080,16 @@ function Dashboard() {
                   {language === "en" ? "EMAIL US" : "हमें ईमेल करें"}
                 </span>
                 <h2>{language === "en" ? "Email Support" : "ईमेल सपोर्ट"}</h2>
-                <a className="help-contact-value help-email-value" href="mailto:billbox@techsez.in">
-                  billbox@techsez.in
+                <a className="help-contact-value help-email-value" href="mailto:billboxd.team@gmail.com
+">
+                  billboxd.team@gmail.com
                 </a>
                 <p>
                   {language === "en"
                     ? "Send your query and our team will assist you."
                     : "अपना सवाल भेजें, हमारी टीम आपकी सहायता करेगी।"}
                 </p>
-                <a className="help-contact-action" href="mailto:billbox@techsez.in">
+                <a className="help-contact-action" href="mailto:billboxd.team@gmail.com">
                   {language === "en" ? "Send email" : "ईमेल भेजें"} <span>↗</span>
                 </a>
               </article>
@@ -1108,7 +1139,7 @@ function Dashboard() {
                   : "हमारी सपोर्ट टीम आपकी मदद के लिए तैयार है।"}
               </p>
             </div>
-            <a className="help-contact-action help-cta-action" href="mailto:billbox@techsez.in">
+            <a className="help-contact-action help-cta-action" href="mailto:billboxd.team@gmail.com">
               {language === "en" ? "Contact our team" : "हमसे संपर्क करें"} ↗
             </a>
           </section>
