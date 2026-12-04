@@ -1478,6 +1478,69 @@ ${clone.outerHTML}
     resetPendingInvoice();
   };
 
+  // const confirmPrintedAndSave = async () => {
+  //   if (!pendingBillData || !pendingBillDocId || saveLockRef.current) return;
+
+  //   saveLockRef.current = true;
+  //   setIsSavingBill(true);
+
+  //   try {
+  //     // Upload the final A4 PDF to R2 only after the shopkeeper confirms save.
+  //     let uploadedPdfUrl = uploadedPdfUrlRef.current;
+  //     if (!uploadedPdfUrl) {
+  //       const invoiceHtml = createInvoiceHtmlDocument();
+  //       uploadedPdfUrl = await generateInvoicePdf(invoiceHtml);
+  //       uploadedPdfUrlRef.current = uploadedPdfUrl;
+  //     }
+
+  //     const billRef = doc(db, "bills", pendingBillDocId);
+
+  //     // Idempotent save: retrying an upload/save does not create another bill.
+  //     if (!billSavedRef.current) {
+  //       // Preserve the existing Firestore bill schema. The R2 PDF URL stays
+  //       // in memory only and is used later for WhatsApp sharing.
+  //       await setDoc(billRef, {
+  //         ...pendingBillData,
+  //         createdAt: serverTimestamp(),
+  //         printedAt: serverTimestamp(),
+  //       });
+  //       billSavedRef.current = true;
+  //     } else {
+  //       await updateDoc(billRef, {
+  //         printedAt: serverTimestamp(),
+  //       });
+  //     }
+  //     setPendingPrintConfirmation(false);
+  //     setWhatsAppMobile(pendingBillData.customerMobile || "");
+  //     setWhatsAppConfirmOpen(true);
+  //   } catch (error) {
+  //     console.error("Bill save / R2 upload error:", error?.code, error?.message, error);
+  //     window.alert(
+  //       `${language === "hi"
+  //         ? "बिल सेव या PDF अपलोड नहीं हो सकी। दोबारा प्रयास करें।"
+  //         : "The bill could not be saved or its PDF could not be uploaded. Please retry."
+  //       } ${error?.code || error?.message || ""}`
+  //     );
+  //   } finally {
+  //     saveLockRef.current = false;
+  //     setIsSavingBill(false);
+  //   }
+  // };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   const confirmPrintedAndSave = async () => {
     if (!pendingBillData || !pendingBillDocId || saveLockRef.current) return;
 
@@ -1485,47 +1548,57 @@ ${clone.outerHTML}
     setIsSavingBill(true);
 
     try {
-      // Upload the final A4 PDF to R2 only after the shopkeeper confirms save.
-      let uploadedPdfUrl = uploadedPdfUrlRef.current;
-      if (!uploadedPdfUrl) {
-        const invoiceHtml = createInvoiceHtmlDocument();
-        uploadedPdfUrl = await generateInvoicePdf(invoiceHtml);
-        uploadedPdfUrlRef.current = uploadedPdfUrl;
-      }
-
       const billRef = doc(db, "bills", pendingBillDocId);
 
-      // Idempotent save: retrying an upload/save does not create another bill.
+      // Save the bill only in Firebase.
+      // PDF generation and Cloudflare upload will happen
+      // later when the user confirms WhatsApp sharing.
       if (!billSavedRef.current) {
-        // Preserve the existing Firestore bill schema. The R2 PDF URL stays
-        // in memory only and is used later for WhatsApp sharing.
         await setDoc(billRef, {
           ...pendingBillData,
           createdAt: serverTimestamp(),
           printedAt: serverTimestamp(),
         });
+
         billSavedRef.current = true;
-      } else {
-        await updateDoc(billRef, {
-          printedAt: serverTimestamp(),
-        });
       }
+
       setPendingPrintConfirmation(false);
       setWhatsAppMobile(pendingBillData.customerMobile || "");
       setWhatsAppConfirmOpen(true);
+
     } catch (error) {
-      console.error("Bill save / R2 upload error:", error?.code, error?.message, error);
+      console.error("Bill save error:", error?.code, error?.message, error);
+
       window.alert(
         `${language === "hi"
-          ? "बिल सेव या PDF अपलोड नहीं हो सकी। दोबारा प्रयास करें।"
-          : "The bill could not be saved or its PDF could not be uploaded. Please retry."
+          ? "बिल Firebase में सेव नहीं हो सका। दोबारा प्रयास करें।"
+          : "The bill could not be saved in Firebase. Please try again."
         } ${error?.code || error?.message || ""}`
       );
+
     } finally {
       saveLockRef.current = false;
       setIsSavingBill(false);
     }
   };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   const closeWhatsAppConfirmation = () => {
     setWhatsAppConfirmOpen(false);
@@ -1568,10 +1641,44 @@ ${clone.outerHTML}
     whatsappWindow.document.close();
 
     try {
-      const pdfUrl = uploadedPdfUrlRef.current;
+      // const pdfUrl = uploadedPdfUrlRef.current;
+      // if (!pdfUrl) {
+      //   throw new Error("Invoice PDF URL is missing. Please save the bill again.");
+      // }
+
+
+
+
+
+
+
+      // Generate PDF and upload to Cloudflare only when
+      // the shopkeeper confirms WhatsApp sharing.
+      let pdfUrl = uploadedPdfUrlRef.current;
+
       if (!pdfUrl) {
-        throw new Error("Invoice PDF URL is missing. Please save the bill again.");
+        const invoiceHtml = createInvoiceHtmlDocument();
+
+        pdfUrl = await generateInvoicePdf(invoiceHtml);
+
+        if (!pdfUrl) {
+          throw new Error("Invoice PDF URL was not returned by Cloudflare.");
+        }
+
+        // Keep the generated URL for retry attempts.
+        uploadedPdfUrlRef.current = pdfUrl;
       }
+
+
+
+
+
+
+
+
+
+
+
 
       const billRef = doc(db, "bills", pendingBillDocId);
 
@@ -2471,12 +2578,14 @@ ${clone.outerHTML}
             <div className="billbox-share-success-icon">✓</div>
             <span className="billbox-share-eyebrow">BILLBOX <span aria-hidden="true">·</span> INVOICE</span>
             <h2 id="billbox-print-confirm-title">
-              {language === "hi" ? "बिल सेव करके WhatsApp पर साझा करें?" : "Save the bill and share it on WhatsApp?"}
+              {language === "hi"
+                ? "क्या आप बिल सेव करना चाहते हैं?"
+                : "Would you like to save this bill?"}
             </h2>
             <p>
               {language === "hi"
-                ? "प्रिंट विंडो बंद होने के बाद आगे बढ़ें। आपका बिल Firebase में सेव होगा और PDF Cloudflare पर अपलोड होगी। फिर WhatsApp नंबर कन्फर्म कर सकेंगे।"
-                : "After closing the print dialog, continue to save the bill in Firebase and upload its PDF to Cloudflare. Then confirm the customer's WhatsApp number."}
+                ? "आपका बिल सफलतापूर्वक सेव हो जाएगा। अगले चरण में आप इसे WhatsApp पर अपने ग्राहक के साथ साझा कर सकते हैं।"
+                : "Your bill will be saved successfully. In the next step, you can share it with your customer on WhatsApp."}
             </p>
             <div className="billbox-share-summary">
               <span>{language === "hi" ? "बिल नंबर" : "Invoice number"}</span>
@@ -2493,7 +2602,7 @@ ${clone.outerHTML}
               <button type="button" className="billbox-share-primary" onClick={confirmPrintedAndSave} disabled={isSavingBill}>
                 {isSavingBill
                   ? (language === "hi" ? "सेव हो रहा है..." : "Saving...")
-                  : (language === "hi" ? "सेव करें और WhatsApp पर भेजें" : "Save & Send on WhatsApp")}
+                  : (language === "hi" ? "बिल सेव करें" : "Save Bill")}
               </button>
             </div>
           </section>
