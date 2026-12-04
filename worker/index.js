@@ -498,6 +498,184 @@ async function serveInvoice(request, env, url, id) {
   return new Response(object.body, { headers });
 }
 
+
+
+
+
+// ========================================
+// SUBSCRIPTION RECEIPT EMAIL
+// ========================================
+
+function escapeHtml(value = "") {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[char]);
+}
+
+async function sendSubscriptionReceipt(request, env) {
+  if (!env.FIREBASE_PROJECT_ID || !env.RESEND_API_KEY) {
+    return json({
+      success: false,
+      error: "Firebase or Resend configuration is missing.",
+    }, 500);
+  }
+
+  let uid;
+
+  try {
+    uid = await verifyFirebaseIdToken(
+      request,
+      env.FIREBASE_PROJECT_ID
+    );
+  } catch {
+    return json({
+      success: false,
+      error: "Authentication failed.",
+    }, 401);
+  }
+
+  // Only BillBox Admin can send receipts
+  if (uid !== "TYIeFUesz4epuJpigQlcH5BR2ua2") {
+    return json({
+      success: false,
+      error: "Unauthorized access.",
+    }, 403);
+  }
+
+  let body;
+
+  try {
+    body = await request.json();
+  } catch {
+    return json({
+      success: false,
+      error: "Invalid JSON request.",
+    }, 400);
+  }
+
+  const {
+    receiptNumber,
+    shopName,
+    ownerName,
+    planName,
+    amount,
+    paymentMode,
+    transactionId,
+    paymentDate,
+    startDate,
+    endDate,
+  } = body || {};
+
+  const email = String(
+    body?.recipientEmail || body?.email || ""
+  ).trim();
+
+  if (
+    typeof email !== "string" ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    !receiptNumber ||
+    !shopName ||
+    !planName ||
+    !Number.isFinite(Number(amount)) ||
+    Number(amount) < 0
+  ) {
+    return json({
+      success: false,
+      error: "Required receipt details are missing or invalid.",
+    }, 400);
+  }
+
+  const safe = {
+    receiptNumber: escapeHtml(receiptNumber),
+    shopName: escapeHtml(shopName),
+    ownerName: escapeHtml(ownerName || "Valued Customer"),
+    planName: escapeHtml(planName),
+    amount: Number(amount).toFixed(2),
+    paymentMode: escapeHtml(paymentMode || "N/A"),
+    transactionId: escapeHtml(transactionId || "N/A"),
+    paymentDate: escapeHtml(paymentDate || "N/A"),
+    startDate: escapeHtml(startDate || "N/A"),
+    endDate: escapeHtml(endDate || "N/A"),
+  };
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#222">
+      <div style="background:#101d3a;padding:25px;text-align:center;color:white">
+        <h1 style="margin:0">BillBox</h1>
+        <p style="margin:8px 0 0">Subscription Payment Receipt</p>
+      </div>
+
+      <div style="padding:25px;border:1px solid #eee">
+        <h2>Payment Received</h2>
+        <p>Hello ${safe.ownerName},</p>
+        <p>Your BillBox subscription payment has been recorded successfully.</p>
+
+        <table style="width:100%;border-collapse:collapse">
+          <tr><td style="padding:10px;border-bottom:1px solid #eee">Receipt No.</td><td style="padding:10px;border-bottom:1px solid #eee">${safe.receiptNumber}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #eee">Shop</td><td style="padding:10px;border-bottom:1px solid #eee">${safe.shopName}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #eee">Plan</td><td style="padding:10px;border-bottom:1px solid #eee">${safe.planName}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #eee">Amount</td><td style="padding:10px;border-bottom:1px solid #eee">₹${safe.amount}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #eee">Payment Mode</td><td style="padding:10px;border-bottom:1px solid #eee">${safe.paymentMode}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #eee">Transaction ID</td><td style="padding:10px;border-bottom:1px solid #eee">${safe.transactionId}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #eee">Payment Date</td><td style="padding:10px;border-bottom:1px solid #eee">${safe.paymentDate}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #eee">Valid From</td><td style="padding:10px;border-bottom:1px solid #eee">${safe.startDate}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #eee">Valid Until</td><td style="padding:10px;border-bottom:1px solid #eee">${safe.endDate}</td></tr>
+        </table>
+
+        <p style="margin-top:25px">Thank you for choosing BillBox.</p>
+        <p style="color:#777;font-size:12px">This is a computer-generated payment receipt.</p>
+      </div>
+    </div>
+  `;
+
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${env.RESEND_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: "BillBox <receipts@billboxd.in>",
+        to: [email],
+        subject: `BillBox Subscription Receipt - ${receiptNumber}`,
+        html,
+      }),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      console.error("Resend API error:", result);
+
+      return json({
+        success: false,
+        error: "Receipt email could not be sent.",
+      }, 502);
+    }
+
+    return json({
+      success: true,
+      message: "Subscription receipt email sent.",
+      emailId: result.id,
+    });
+
+  } catch (error) {
+    console.error("Receipt email error:", error);
+
+    return json({
+      success: false,
+      error: "Email service request failed.",
+    }, 500);
+  }
+}
+
+
+
 // ========================================
 // MAIN WORKER ROUTER
 // ========================================
@@ -512,6 +690,28 @@ export default {
         status: 204,
         headers: JSON_HEADERS,
       });
+    }
+
+
+    // SUBSCRIPTION RECEIPT EMAIL ROUTE
+    if (path === "/api/send-subscription-receipt") {
+      if (request.method !== "POST") {
+        return json({
+          success: false,
+          error: "Method not allowed.",
+        }, 405);
+      }
+
+      try {
+        return await sendSubscriptionReceipt(request, env);
+      } catch (error) {
+        console.error("Subscription receipt route failed:", error);
+
+        return json({
+          success: false,
+          error: "Subscription receipt email failed.",
+        }, 500);
+      }
     }
 
     if (path === "/api/upload-invoice") {
