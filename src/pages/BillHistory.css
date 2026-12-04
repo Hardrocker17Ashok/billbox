@@ -2747,3 +2747,225 @@
   color: #9da9ba;
   background: rgba(130, 145, 165, .08);
 }
+
+
+
+/* =========================================================
+   BILLBOX — PREMIUM DELETE CONFIRMATION
+   Final visual override — dark + light theme
+========================================================= */
+
+.bill-delete-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 100001 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 18px !important;
+  background: rgba(8, 9, 12, 0.76) !important;
+  backdrop-filter: blur(9px) !important;
+  -webkit-backdrop-filter: blur(9px) !important;
+}
+
+.bill-delete-dialog {
+  width: min(440px, 100%) !important;
+  max-width: 100% !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 0 !important;
+  padding: 32px 30px 26px !important;
+  box-sizing: border-box !important;
+  border: 1px solid rgba(197, 160, 91, 0.25) !important;
+  border-radius: 16px !important;
+  background: #171714 !important;
+  color: #f2eee5 !important;
+  text-align: center !important;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.48) !important;
+}
+
+.bill-delete-dialog-icon {
+  width: 58px !important;
+  height: 58px !important;
+  margin-bottom: 20px !important;
+  border: 1px solid rgba(210, 91, 82, 0.35) !important;
+  border-radius: 50% !important;
+  background: rgba(168, 63, 63, 0.12) !important;
+  color: #e18b83 !important;
+  font-size: 25px !important;
+}
+
+.bill-delete-eyebrow {
+  margin: 0 0 9px !important;
+  color: #c5a05b !important;
+  font-size: 9px !important;
+  font-weight: 700 !important;
+  letter-spacing: 2px !important;
+}
+
+.bill-delete-dialog-content {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.bill-delete-dialog-content h2 {
+  margin: 0 0 10px !important;
+  color: #f5efe3 !important;
+  font-size: 21px !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  letter-spacing: -0.3px !important;
+}
+
+.bill-delete-dialog-content > p {
+  max-width: 340px !important;
+  margin: 0 auto !important;
+  color: #aaa398 !important;
+  font-size: 12px !important;
+  line-height: 1.75 !important;
+}
+
+.bill-delete-summary {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  margin-top: 22px !important;
+  padding: 16px !important;
+  border: 1px solid rgba(197, 160, 91, 0.17) !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  text-align: left !important;
+}
+
+.bill-delete-summary span {
+  color: #8e887e !important;
+  font-size: 9px !important;
+}
+
+.bill-delete-summary strong {
+  color: #eee5d6 !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+.bill-delete-dialog-actions {
+  width: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
+  gap: 10px !important;
+  margin-top: 24px !important;
+}
+
+.bill-delete-dialog-actions button {
+  flex: 1 !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  padding: 0 15px !important;
+  border-radius: 7px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  transition: all 0.2s ease !important;
+}
+
+.bill-delete-cancel {
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  background: rgba(255, 255, 255, 0.035) !important;
+  color: #d5cec1 !important;
+}
+
+.bill-delete-cancel:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.3) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.bill-delete-confirm {
+  border: 1px solid #a94743 !important;
+  background: #a13f3b !important;
+  color: #fff !important;
+  box-shadow: 0 4px 14px rgba(161, 63, 59, 0.15) !important;
+}
+
+.bill-delete-confirm:hover:not(:disabled) {
+  background: #b44a45 !important;
+  border-color: #c35b55 !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Light theme */
+.bill-history-page[data-theme="light"] .bill-delete-dialog {
+  background: #fff !important;
+  color: #292821 !important;
+  border-color: #e7d9bd !important;
+  box-shadow: 0 24px 70px rgba(40, 34, 22, 0.2) !important;
+}
+
+.bill-history-page[data-theme="light"] .bill-delete-dialog-content h2 {
+  color: #292821 !important;
+}
+
+.bill-history-page[data-theme="light"] .bill-delete-dialog-content > p {
+  color: #777268 !important;
+}
+
+.bill-history-page[data-theme="light"] .bill-delete-summary {
+  background: #faf8f3 !important;
+  border-color: #e9e1d2 !important;
+}
+
+.bill-history-page[data-theme="light"] .bill-delete-summary strong {
+  color: #302b24 !important;
+}
+
+.bill-history-page[data-theme="light"] .bill-delete-cancel {
+  color: #514b42 !important;
+  border-color: #ddd6ca !important;
+  background: #fff !important;
+}
+
+/* Small mobile screens */
+@media (max-width: 480px) {
+  .bill-delete-overlay {
+    padding: 16px !important;
+  }
+
+  .bill-delete-dialog {
+    padding: 27px 20px 21px !important;
+    border-radius: 14px !important;
+  }
+
+  .bill-delete-dialog-icon {
+    width: 52px !important;
+    height: 52px !important;
+    margin-bottom: 17px !important;
+  }
+
+  .bill-delete-dialog-content h2 {
+    font-size: 19px !important;
+  }
+
+  .bill-delete-dialog-actions {
+    flex-direction: row !important;
+  }
+
+  .bill-delete-dialog-actions button {
+    min-height: 43px !important;
+    font-size: 11px !important;
+  }
+}
+
+@media (max-width: 340px) {
+  .bill-delete-dialog {
+    padding: 23px 15px 18px !important;
+  }
+
+  .bill-delete-dialog-actions {
+    gap: 7px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bill-delete-overlay,
+  .bill-delete-dialog {
+    animation: none !important;
+  }
+}
