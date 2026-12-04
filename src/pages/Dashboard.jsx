@@ -680,36 +680,51 @@ function Dashboard() {
     }
   };
 
+
   const fetchMetalRates = useCallback(async () => {
     try {
-      const [goldRes, silverRes] = await Promise.all([
-        fetch("https://snapdata.dev/api/v1/gold/in/latest.json"),
-        fetch("https://snapdata.dev/api/v1/silver/in/latest.json"),
-      ]);
-      if (!goldRes.ok || !silverRes.ok) {
-        throw new Error("Market rate request failed");
+      const response = await fetch(
+        "https://api.dharun.dev/v1/bullion",
+        { cache: "no-store" }
+      );
+
+      if (!response.ok) {
+        throw new Error("Bullion API request failed");
       }
 
-      const goldData = await goldRes.json();
-      const silverData = await silverRes.json();
+      const result = await response.json();
+      const rates = result?.data?.rates || [];
 
-      setRatesError("");
-      setRatesUpdatedAt(
-        goldData.generated_at || silverData.generated_at || null
-      );
+      const findRate = (metal, purity) =>
+        rates.find(
+          (item) =>
+            item.metal === metal &&
+            item.purity === purity
+        )?.rupees ?? null;
 
-      const goldRates = { gold24: null, gold22: null, gold18: null };
-      goldData.observations?.forEach((item) => {
-        if (item.instrument_id === "XAU.24K.INR.G") goldRates.gold24 = item.value;
-        if (item.instrument_id === "XAU.22K.INR.G") goldRates.gold22 = item.value;
-        if (item.instrument_id === "XAU.18K.INR.G") goldRates.gold18 = item.value;
+      const gold24 = findRate("gold", "999");
+      const gold22 = findRate("gold", "916");
+      const gold18 = findRate("gold", "750");
+      const silver999 = findRate("silver", "999");
+
+      if (
+        gold24 == null ||
+        gold22 == null ||
+        gold18 == null ||
+        silver999 == null
+      ) {
+        throw new Error("Required metal rates missing");
+      }
+
+      setMetalRates({
+        gold24,
+        gold22,
+        gold18,
+        silver999,
       });
 
-      const silverRate = silverData.observations?.find(
-        (item) => item.instrument_id === "XAG.INR.KG"
-      );
-
-      setMetalRates({ ...goldRates, silver999: silverRate?.value ?? null });
+      setRatesUpdatedAt(result?.meta?.retrieved || null);
+      setRatesError("");
     } catch (error) {
       console.error("Metal rates error:", error);
       setRatesError(TEXT[language].ratesError);
@@ -718,16 +733,25 @@ function Dashboard() {
     }
   }, [language]);
 
+
+
+
   useEffect(() => {
-    let cancelled = false;
-    const loadRates = async () => {
-      if (!cancelled) await fetchMetalRates();
-    };
-    loadRates();
+    const initialFetch = window.setTimeout(() => {
+      fetchMetalRates();
+    }, 0);
+
+    const interval = window.setInterval(() => {
+      fetchMetalRates();
+    }, 30 * 60 * 1000);
+
     return () => {
-      cancelled = true;
+      window.clearTimeout(initialFetch);
+      window.clearInterval(interval);
     };
   }, [fetchMetalRates]);
+
+
 
   useEffect(() => {
     let active = true;
