@@ -760,6 +760,7 @@ function Dashboard() {
 
 
 
+
   const fetchMetalRates = useCallback(async () => {
     const controller = new AbortController();
 
@@ -821,13 +822,18 @@ function Dashboard() {
           Number.isFinite(value) &&
           value > 0
         ) {
+          const oldValue = Number(nextRates[key]);
+
+          // Update timestamp only when rate value changes
+          if (!Number.isFinite(oldValue) || oldValue !== value) {
+            nextTimestamps[key] = fetchedAt;
+          }
+
           nextRates[key] = value;
-          nextTimestamps[key] = fetchedAt;
           receivedAnyRate = true;
         }
       });
 
-      // Update only when at least one valid rate is received.
       if (receivedAnyRate) {
         const cacheData = {
           rates: nextRates,
@@ -846,14 +852,15 @@ function Dashboard() {
         setRatesSourceDate(cacheData.sourceDate);
         setRatesSession(cacheData.session);
       }
+
     } catch (error) {
-      // Keep last successful values and timestamps.
       console.warn("Metal rates refresh skipped:", error);
     } finally {
       window.clearTimeout(timeout);
       setRatesLoading(false);
     }
   }, [metalRates, rateTimestamps]);
+
 
 
 
