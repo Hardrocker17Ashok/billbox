@@ -34,6 +34,39 @@ const DEFAULT_PROFILE = {
   theme: "dark",
 };
 
+
+
+const METAL_RATES_CACHE_KEY = "billbox-metal-rates-v1";
+
+
+const readCachedMetalRates = () => {
+  try {
+    const cached = JSON.parse(
+      localStorage.getItem(METAL_RATES_CACHE_KEY)
+    );
+
+    if (cached && typeof cached === "object") {
+      return {
+        rates: {
+          gold24: cached.rates?.gold24 ?? null,
+          gold22: cached.rates?.gold22 ?? null,
+          gold18: cached.rates?.gold18 ?? null,
+          silver999: cached.rates?.silver999 ?? null,
+        },
+        updatedAt: cached.updatedAt || {},
+        sourceDate: cached.sourceDate || cached.date || null,
+        session: cached.session || null,
+      };
+    }
+  } catch (error) {
+    console.warn("Metal rates cache unavailable:", error);
+  }
+
+  return null;
+};
+
+
+
 const GSTIN_REGEX =
   /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
@@ -284,6 +317,36 @@ const formatDate = (date, language) => {
   });
 };
 
+
+const formatRateTimestamp = (value, language) => {
+  if (!value) {
+    return language === "hi"
+      ? "अपडेट की प्रतीक्षा में"
+      : "Update pending";
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return language === "hi"
+      ? "अपडेट समय उपलब्ध नहीं"
+      : "Update time unavailable";
+  }
+
+  return date.toLocaleString(
+    language === "hi" ? "hi-IN" : "en-IN",
+    {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }
+  );
+};
+
+
 function Dashboard() {
   const [showSubscriptionExpired, setShowSubscriptionExpired] = useState(false);
   const [subscription, setSubscription] = useState(null);
@@ -357,16 +420,30 @@ function Dashboard() {
   const [todayPaid, setTodayPaid] = useState(0);
   const [monthlyPaid, setMonthlyPaid] = useState(0);
 
-  const [metalRates, setMetalRates] = useState({
-    gold24: null,
-    gold22: null,
-    gold18: null,
-    silver999: null,
-  });
 
-  const [ratesUpdatedAt, setRatesUpdatedAt] = useState(null);
+  const [metalRates, setMetalRates] = useState(
+    () => readCachedMetalRates()?.rates || {
+      gold24: null,
+      gold22: null,
+      gold18: null,
+      silver999: null,
+    }
+  );
+
+  const [rateTimestamps, setRateTimestamps] = useState(
+    () => readCachedMetalRates()?.updatedAt || {}
+  );
+
+  const [ratesSourceDate, setRatesSourceDate] = useState(
+    () => readCachedMetalRates()?.sourceDate || null
+  );
+
+  const [ratesSession, setRatesSession] = useState(
+    () => readCachedMetalRates()?.session || null
+  );
+
   const [ratesLoading, setRatesLoading] = useState(true);
-  const [ratesError, setRatesError] = useState("");
+
 
   const money = useCallback(
     (amount) =>
@@ -681,57 +758,105 @@ function Dashboard() {
   };
 
 
+
+
   const fetchMetalRates = useCallback(async () => {
+    const controller = new AbortController();
+
+    const timeout = window.setTimeout(
+      () => controller.abort(),
+      15000
+    );
+
     try {
       const response = await fetch(
         "https://api.dharun.dev/v1/bullion",
-        { cache: "no-store" }
+        {
+          cache: "no-store",
+          signal: controller.signal,
+        }
       );
 
       if (!response.ok) {
-        throw new Error("Bullion API request failed");
+        throw new Error(`API request failed: ${response.status}`);
       }
 
       const result = await response.json();
-      const rates = result?.data?.rates || [];
+      const data = result?.data;
+      const rates = data?.rates || [];
 
       const findRate = (metal, purity) =>
         rates.find(
           (item) =>
             item.metal === metal &&
             item.purity === purity
-        )?.rupees ?? null;
+        );
 
-      const gold24 = findRate("gold", "999");
-      const gold22 = findRate("gold", "916");
-      const gold18 = findRate("gold", "750");
-      const silver999 = findRate("silver", "999");
+      const rateMap = {
+        gold24: findRate("gold", "999"),
+        gold22: findRate("gold", "916"),
+        gold18: findRate("gold", "750"),
+        silver999: findRate("silver", "999"),
+      };
 
-      if (
-        gold24 == null ||
-        gold22 == null ||
-        gold18 == null ||
-        silver999 == null
-      ) {
-        throw new Error("Required metal rates missing");
-      }
+      const cached = readCachedMetalRates();
 
-      setMetalRates({
-        gold24,
-        gold22,
-        gold18,
-        silver999,
+      const nextRates = {
+        ...(cached?.rates || metalRates),
+      };
+
+      const nextTimestamps = {
+        ...(cached?.updatedAt || rateTimestamps),
+      };
+
+      const fetchedAt = new Date().toISOString();
+      let receivedAnyRate = false;
+
+      Object.entries(rateMap).forEach(([key, item]) => {
+        const value = Number(item?.rupees);
+
+        if (
+          item &&
+          item.rupees != null &&
+          Number.isFinite(value) &&
+          value > 0
+        ) {
+          nextRates[key] = value;
+          nextTimestamps[key] = fetchedAt;
+          receivedAnyRate = true;
+        }
       });
 
-      setRatesUpdatedAt(result?.meta?.retrieved || null);
-      setRatesError("");
+      // Update only when at least one valid rate is received.
+      if (receivedAnyRate) {
+        const cacheData = {
+          rates: nextRates,
+          updatedAt: nextTimestamps,
+          sourceDate: data?.date || cached?.sourceDate || null,
+          session: rateMap.gold24?.session || cached?.session || null,
+        };
+
+        localStorage.setItem(
+          METAL_RATES_CACHE_KEY,
+          JSON.stringify(cacheData)
+        );
+
+        setMetalRates(nextRates);
+        setRateTimestamps(nextTimestamps);
+        setRatesSourceDate(cacheData.sourceDate);
+        setRatesSession(cacheData.session);
+      }
     } catch (error) {
-      console.error("Metal rates error:", error);
-      setRatesError(TEXT[language].ratesError);
+      // Keep last successful values and timestamps.
+      console.warn("Metal rates refresh skipped:", error);
     } finally {
+      window.clearTimeout(timeout);
       setRatesLoading(false);
     }
-  }, [language]);
+  }, [metalRates, rateTimestamps]);
+
+
+
 
 
 
@@ -743,13 +868,14 @@ function Dashboard() {
 
     const interval = window.setInterval(() => {
       fetchMetalRates();
-    }, 30 * 60 * 1000);
+    }, 3 * 60 * 60 * 1000);
 
     return () => {
       window.clearTimeout(initialFetch);
       window.clearInterval(interval);
     };
   }, [fetchMetalRates]);
+
 
 
 
@@ -906,7 +1032,7 @@ function Dashboard() {
     subscription?.planName || subscription?.planId || (language === "en" ? "Not assigned" : "निर्धारित नहीं");
 
 
-  if (profileLoading || recentBillsLoading || ratesLoading || subscriptionLoading) {
+  if (profileLoading || recentBillsLoading || subscriptionLoading) {
     return (
       <PageLoader
         loading={true}
@@ -1180,78 +1306,87 @@ function Dashboard() {
             </div>
           </section>
 
+
           <section className="metal-rates-card">
             <div className="metal-rates-header">
               <div>
                 <span className="metal-rates-label">{t.market}</span>
                 <h3>{t.goldSilver}</h3>
-                {ratesUpdatedAt && (
+
+                {ratesSourceDate && (
                   <small className="rates-last-update">
-                    {t.lastUpdated}{" "}
-                    {new Date(ratesUpdatedAt).toLocaleString(
-                      language === "hi" ? "hi-IN" : "en-IN",
-                      {
-                        day: "2-digit",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }
-                    )}
+                    IBJA Benchmark: {ratesSourceDate}
+                    {" · "}
+                    {ratesSession || "—"} Session
                   </small>
                 )}
               </div>
+
               <span className="metal-rates-live">● {t.live}</span>
             </div>
 
-            {ratesLoading ? (
+            {ratesLoading &&
+              !Object.values(metalRates).some((value) => value != null) ? (
               <div className="rates-loading">{t.loadingRates}</div>
-            ) : ratesError ? (
-              <div className="rates-error">{ratesError}</div>
             ) : (
               <div className="metal-rates-grid">
+
                 <div className="metal-rate-item">
                   <span>{t.gold24}</span>
                   <strong>
-                    ₹{" "}
-                    {metalRates.gold24 != null
+                    ₹ {metalRates.gold24 != null
                       ? Number(metalRates.gold24).toLocaleString("en-IN")
                       : "--"}
                   </strong>
                   <small>{t.per10g}</small>
+                  <small className="rate-updated-time">
+                    {t.lastUpdated} {formatRateTimestamp(rateTimestamps.gold24, language)}
+                  </small>
                 </div>
+
                 <div className="metal-rate-item">
                   <span>{t.gold22}</span>
                   <strong>
-                    ₹{" "}
-                    {metalRates.gold22 != null
+                    ₹ {metalRates.gold22 != null
                       ? Number(metalRates.gold22).toLocaleString("en-IN")
                       : "--"}
                   </strong>
                   <small>{t.per10g}</small>
+                  <small className="rate-updated-time">
+                    {t.lastUpdated} {formatRateTimestamp(rateTimestamps.gold22, language)}
+                  </small>
                 </div>
+
                 <div className="metal-rate-item">
                   <span>{t.gold18}</span>
                   <strong>
-                    ₹{" "}
-                    {metalRates.gold18 != null
+                    ₹ {metalRates.gold18 != null
                       ? Number(metalRates.gold18).toLocaleString("en-IN")
                       : "--"}
                   </strong>
                   <small>{t.per10g}</small>
+                  <small className="rate-updated-time">
+                    {t.lastUpdated} {formatRateTimestamp(rateTimestamps.gold18, language)}
+                  </small>
                 </div>
+
                 <div className="metal-rate-item">
                   <span>{t.silver999}</span>
                   <strong>
-                    ₹{" "}
-                    {metalRates.silver999 != null
+                    ₹ {metalRates.silver999 != null
                       ? Number(metalRates.silver999).toLocaleString("en-IN")
                       : "--"}
                   </strong>
                   <small>{t.perKg}</small>
+                  <small className="rate-updated-time">
+                    {t.lastUpdated} {formatRateTimestamp(rateTimestamps.silver999, language)}
+                  </small>
                 </div>
+
               </div>
             )}
           </section>
+
 
           <section className="actions">
             <button
