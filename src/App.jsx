@@ -11,6 +11,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import Subscription from "./pages/Subscription";
 import LegalPolicies from "./components/LegalPolicies";
+import Inventory from "./pages/Inventory";
 
 import { auth, db } from "./firebase";
 
@@ -267,6 +268,15 @@ function AppContent() {
           element={
             <ProtectedRoute user={user} authReady={appReady}>
               <LegalPolicies />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/inventory"
+          element={
+            <ProtectedRoute user={user} authReady={appReady}>
+              <Inventory />
             </ProtectedRoute>
           }
         />

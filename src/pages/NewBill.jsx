@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { flushSync } from "react-dom";
 import {
@@ -8,6 +8,7 @@ import {
   getDoc,
   serverTimestamp,
   setDoc,
+  runTransaction,
   updateDoc,
 } from "firebase/firestore";
 
@@ -532,6 +533,8 @@ const getRateUnitLabel = (unit, metal, language) => {
 
 function NewBill() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const appliedInventoryItemRef = useRef("");
 
   const [user, setUser] = useState(null);
   const [shopProfile, setShopProfile] = useState(DEFAULT_PROFILE);
@@ -591,6 +594,7 @@ function NewBill() {
   const [skuCode, setSkuCode] = useState("");
   const [huid, setHuid] = useState("");
   const [items, setItems] = useState([]);
+  const [selectedInventoryItemId, setSelectedInventoryItemId] = useState("");
 
   const [offer, setOffer] = useState("");
   const [paidAmount, setPaidAmount] = useState("");
@@ -599,6 +603,39 @@ function NewBill() {
   const language = normalizeLanguage(shopProfile.language);
   const theme = normalizeTheme(shopProfile.theme);
   const t = TEXT[language];
+
+  // Inventory -> New Bill: prefill the existing billing form from the selected stock item.
+  useEffect(() => {
+    const stockItem = location.state?.inventoryItem;
+    if (profileLoading || !stockItem?.id || appliedInventoryItemRef.current === stockItem.id) return;
+
+    appliedInventoryItemRef.current = stockItem.id;
+    setSelectedInventoryItemId(stockItem.id);
+    const selectedMetal = stockItem.category === "silver" ? "silver" : "gold";
+    const pieceCount = Math.max(1, Number(stockItem.availableQuantity) || 1);
+    const unitWeight = Number(stockItem.weightPerPiece) ||
+      ((Number(stockItem.availableNetWeight) || 0) / pieceCount);
+
+    setMetal(selectedMetal);
+    setItem(String(stockItem.name || ""));
+    setItemSearch(String(stockItem.name || ""));
+    setItemDropdownOpen(false);
+    setCarat(String(stockItem.purity || (selectedMetal === "gold" ? "22K" : "925")));
+    setQuantity(1);
+    setWeight(unitWeight > 0 ? String(Number(unitWeight.toFixed(3))) : "");
+    setRate(Number(stockItem.sellingRate) > 0 ? String(stockItem.sellingRate) : "");
+    setRateUnit("1g");
+    setItemMaking(Number(stockItem.makingCharges) > 0 ? String(stockItem.makingCharges) : "");
+    setItemMakingMode("fixed");
+    setItemOtherCharges("");
+    setItemGstRate(shopProfile.gstRate === null || shopProfile.gstRate === undefined ? "" : String(shopProfile.gstRate));
+    setHsnCode(String(stockItem.hsnCode || ""));
+    setSkuCode(String(stockItem.sku || ""));
+    setHuid(String(stockItem.huid || ""));
+
+    // Remove the transient route payload so browser refresh does not re-apply it.
+    navigate(location.pathname, { replace: true, state: null });
+  }, [location.key, location.pathname, location.state, navigate, profileLoading, shopProfile.gstRate]);
 
   // Stable item keys keep rates and bill records independent of the UI language.
   const getItemLabel = (itemKey, currentMetal = metal, currentLanguage = language) => {
@@ -920,6 +957,7 @@ function NewBill() {
     setHsnCode("");
     setSkuCode("");
     setHuid("");
+    setSelectedInventoryItemId("");
   };
 
   const handleCaratChange = (value) => {
@@ -936,6 +974,7 @@ function NewBill() {
   };
 
   const handleItemChange = (value) => {
+    setSelectedInventoryItemId("");
     setItem(value);
     const selectedEntry = (metal === "gold" ? GOLD_ITEMS : SILVER_ITEMS).find((entry) => entry.value === value);
     setItemSearch(selectedEntry ? selectedEntry[language] : value);
@@ -1037,6 +1076,7 @@ function NewBill() {
       hsnCode: hsnCode.trim(),
       skuCode: skuCode.trim(),
       huid: huid.trim(),
+      inventoryItemId: selectedInventoryItemId || "",
     };
 
     setItems((previous) => {
@@ -1044,6 +1084,7 @@ function NewBill() {
       // tax and identification field is identical. Distinct HUIDs never merge.
       const existingIndex = previous.findIndex((line) =>
         line.itemKey === newLine.itemKey &&
+        String(line.inventoryItemId || "") === String(newLine.inventoryItemId || "") &&
         line.metal === newLine.metal &&
         line.carat === newLine.carat &&
         Number(line.rate) === newLine.rate &&
@@ -1097,6 +1138,7 @@ function NewBill() {
     setHsnCode("");
     setSkuCode("");
     setHuid("");
+    setSelectedInventoryItemId("");
   };
 
   const removeItem = (id) => {
@@ -1316,6 +1358,7 @@ ${clone.outerHTML}
         hsnCode: line.hsnCode || "",
         skuCode: line.skuCode || "",
         huid: line.huid || "",
+        inventoryItemId: line.inventoryItemId || "",
         gstRate: detail.gstRate,
         gstAmount: detail.gstAmount,
         discountShare: 0,
@@ -1554,10 +1597,86 @@ ${clone.outerHTML}
       // PDF generation and Cloudflare upload will happen
       // later when the user confirms WhatsApp sharing.
       if (!billSavedRef.current) {
-        await setDoc(billRef, {
-          ...pendingBillData,
-          createdAt: serverTimestamp(),
-          printedAt: serverTimestamp(),
+        const stockLines = (pendingBillData.items || []).filter((line) => line.inventoryItemId);
+        await runTransaction(db, async (transaction) => {
+          const billSnapshot = await transaction.get(billRef);
+          if (billSnapshot.exists()) return;
+
+          const grouped = new Map();
+          stockLines.forEach((line) => {
+            const current = grouped.get(line.inventoryItemId) || { quantity: 0, netWeight: 0, lines: [] };
+            current.quantity += Number(line.quantity) || 0;
+            current.netWeight += (Number(line.weight) || 0) * (Number(line.quantity) || 0);
+            current.lines.push(line);
+            grouped.set(line.inventoryItemId, current);
+          });
+
+          const stockRefs = [...grouped.keys()].map((itemId) => ({
+            itemId,
+            ref: doc(db, "inventoryItems", itemId),
+          }));
+          const stockSnapshots = await Promise.all(stockRefs.map(({ ref }) => transaction.get(ref)));
+          const updates = [];
+          stockRefs.forEach(({ itemId, ref }, index) => {
+            const snapshot = stockSnapshots[index];
+            if (!snapshot.exists()) throw new Error("INVENTORY_ITEM_NOT_FOUND");
+            const stock = snapshot.data();
+            if (stock.shopId !== user.uid) throw new Error("INVENTORY_ITEM_FORBIDDEN");
+            const requested = grouped.get(itemId);
+            const availableQty = Number(stock.availableQuantity) || 0;
+            const availableNet = Number(stock.availableNetWeight) || 0;
+            if (requested.quantity > availableQty || requested.netWeight > availableNet + 0.0005) {
+              throw new Error(`INSUFFICIENT_INVENTORY:${stock.name || itemId}`);
+            }
+            const ratio = availableNet > 0 ? requested.netWeight / availableNet : 0;
+            const grossOut = (Number(stock.availableGrossWeight) || 0) * ratio;
+            const stoneOut = (Number(stock.availableStoneWeight) || 0) * ratio;
+            updates.push({
+              ref,
+              itemId,
+              stock,
+              quantity: availableQty - requested.quantity,
+              gross: Math.max(0, (Number(stock.availableGrossWeight) || 0) - grossOut),
+              stone: Math.max(0, (Number(stock.availableStoneWeight) || 0) - stoneOut),
+              net: Math.max(0, availableNet - requested.netWeight),
+              requested,
+            });
+          });
+
+          transaction.set(billRef, {
+            ...pendingBillData,
+            createdAt: serverTimestamp(),
+            printedAt: serverTimestamp(),
+          });
+          updates.forEach((entry) => {
+            transaction.update(entry.ref, {
+              availableQuantity: entry.quantity,
+              availableGrossWeight: entry.gross,
+              availableStoneWeight: entry.stone,
+              availableNetWeight: entry.net,
+              updatedAt: serverTimestamp(),
+              updatedBy: user.uid,
+            });
+            const ledgerRef = doc(collection(db, "inventoryTransactions"));
+            transaction.set(ledgerRef, {
+              shopId: user.uid,
+              ownerId: user.uid,
+              itemId: entry.itemId,
+              itemName: entry.stock.name || "",
+              sku: entry.stock.sku || "",
+              type: "sale",
+              direction: "out",
+              quantityChange: -entry.requested.quantity,
+              grossWeightChange: -((Number(entry.stock.availableGrossWeight) || 0) - entry.gross),
+              stoneWeightChange: -((Number(entry.stock.availableStoneWeight) || 0) - entry.stone),
+              netWeightChange: -entry.requested.netWeight,
+              note: `Bill ${pendingBillData.billNumber || pendingBillData.invoiceNo || ""}`,
+              billId: pendingBillDocId,
+              billNumber: pendingBillData.billNumber || pendingBillData.invoiceNo || "",
+              createdAt: serverTimestamp(),
+              createdBy: user.uid,
+            });
+          });
         });
 
         billSavedRef.current = true;
@@ -1570,11 +1689,14 @@ ${clone.outerHTML}
     } catch (error) {
       console.error("Bill save error:", error?.code, error?.message, error);
 
+      const stockFailure = String(error?.message || "").startsWith("INSUFFICIENT_INVENTORY:");
       window.alert(
-        `${language === "hi"
-          ? "बिल Firebase में सेव नहीं हो सका। दोबारा प्रयास करें।"
-          : "The bill could not be saved in Firebase. Please try again."
-        } ${error?.code || error?.message || ""}`
+        `${stockFailure
+          ? (language === "hi" ? `स्टॉक पर्याप्त नहीं है: ${error.message.split(":").slice(1).join(":")}` : `Insufficient stock: ${error.message.split(":").slice(1).join(":")}`)
+          : error?.message === "INVENTORY_ITEM_NOT_FOUND" || error?.message === "INVENTORY_ITEM_FORBIDDEN"
+            ? (language === "hi" ? "इन्वेंटरी आइटम उपलब्ध नहीं है या इस दुकान का नहीं है।" : "Inventory item is unavailable or does not belong to this shop.")
+            : `${language === "hi" ? "बिल Firebase में सेव नहीं हो सका। दोबारा प्रयास करें।" : "The bill could not be saved in Firebase. Please try again."} ${error?.code || error?.message || ""}`
+        }`
       );
 
     } finally {
@@ -1963,6 +2085,7 @@ ${clone.outerHTML}
                       setItemDropdownOpen(true);
                     }}
                     onChange={(event) => {
+                      setSelectedInventoryItemId("");
                       setItemSearch(event.target.value);
                       setItem("");
                       setItemDropdownOpen(true);

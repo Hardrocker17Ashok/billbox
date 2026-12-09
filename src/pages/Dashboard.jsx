@@ -97,6 +97,8 @@ const TEXT = {
     perKg: "प्रति किलो",
     newBill: "नया बिल",
     newBillText: "ग्राहक का नया बिल बनाएँ",
+    inventory: "इन्वेंटरी",
+    inventoryText: "सोने और चाँदी के स्टॉक का प्रबंधन करें",
     jewellery: "ग्राहक लेजर",
     jewelleryText: "ग्राहक का पूरा लेन-देन और बकाया देखें",
     pendingBills: "बकाया बिल",
@@ -206,6 +208,8 @@ const TEXT = {
     perKg: "Per kilogram",
     newBill: "New Bill",
     newBillText: "Create a new customer bill",
+    inventory: "Inventory",
+    inventoryText: "Manage gold and silver stock efficiently",
     jewellery: "Customer Ledger",
     jewelleryText: "Track customer payments and outstanding bills",
     pendingBills: "Pending Bills",
@@ -1408,6 +1412,40 @@ function Dashboard() {
               </div>
               <span className="action-arrow">→</span>
             </button>
+
+
+
+            <button
+              type="button"
+              className="action-card inventory-action"
+              onClick={() => navigate("/inventory")}
+            >
+              <div className="action-icon inventory-icon">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="24"
+                  height="24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                  <path d="m3.3 7 8.7 5 8.7-5" />
+                  <path d="M12 22V12" />
+                </svg>
+              </div>
+
+              <div className="action-content">
+                <h2>{t.inventory}</h2>
+                <p>{t.inventoryText}</p>
+              </div>
+
+              <span className="action-arrow">→</span>
+            </button>
+
 
             <button
               type="button"

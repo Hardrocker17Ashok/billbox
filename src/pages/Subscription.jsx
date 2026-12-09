@@ -30,6 +30,8 @@ const PLANS = [
   {
     id: "monthly",
     name: { en: "Monthly", hi: "मासिक" },
+    originalPrice: 427,
+    discount: 30,
     price: 299,
     duration: { en: "30 days", hi: "30 दिन" },
     description: {
@@ -44,6 +46,8 @@ const PLANS = [
   {
     id: "quarterly",
     name: { en: "Quarterly", hi: "त्रैमासिक" },
+    originalPrice: 1141,
+    discount: 30,
     price: 799,
     duration: { en: "90 days", hi: "90 दिन" },
     description: {
@@ -59,7 +63,9 @@ const PLANS = [
   {
     id: "yearly",
     name: { en: "Yearly", hi: "वार्षिक" },
-    price: 2999,
+    originalPrice: 4998,
+    discount: 50,
+    price: 2499,
     duration: { en: "365 days", hi: "365 दिन" },
     description: {
       en: "Best value for long-term use.",
@@ -73,7 +79,9 @@ const PLANS = [
   {
     id: "two_year",
     name: { en: "2 Years", hi: "2 साल" },
-    price: 4999,
+    originalPrice: 5713,
+    discount: 30,
+    price: 3999,
     duration: { en: "2 years", hi: "2 साल" },
     description: {
       en: "Best value for long-term business use.",
@@ -425,9 +433,21 @@ export default function Subscription() {
                   {plan.popular && <div className="bb-plan-popular">{t.popular}</div>}
                   {isCurrent && <div className="bb-plan-current"><BadgeCheck size={13} /> {t.current}</div>}
                   <div className="bb-plan-name">{plan.name[language]}</div>
-                  <div className="bb-plan-price">
-                    {money(plan.price)} <small>/ {plan.duration[language]}</small>
-                  </div>
+                  {plan.discount ? (
+                    <div className="bb-plan-offer">
+                      <span className="bb-plan-discount">{plan.discount}% OFF</span>
+                      <div className="bb-plan-price-row">
+                        <del className="bb-plan-original-price">{money(plan.originalPrice)}</del>
+                        <div className="bb-plan-price">
+                          {money(plan.price)} <small>/ {plan.duration[language]}</small>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bb-plan-price">
+                      {money(plan.price)} <small>/ {plan.duration[language]}</small>
+                    </div>
+                  )}
                   <p className="bb-plan-description">{plan.description[language]}</p>
                   <ul>
                     {plan.features[language].map((feature) => (

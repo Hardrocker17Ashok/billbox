@@ -4410,3 +4410,113 @@ html[data-theme="light"] .subscription-expired-card small {
     line-height: 1.7;
   }
 }
+
+
+
+/* ==========================================
+   BILLBOX INVENTORY DASHBOARD ACTION
+   Scoped styles — existing cards untouched
+========================================== */
+
+.dashboard .inventory-action {
+  border-color: rgba(197, 160, 91, 0.48);
+  background: linear-gradient(
+    145deg,
+    rgba(197, 160, 91, 0.12),
+    #11110f
+  );
+}
+
+.dashboard .inventory-action .inventory-icon {
+  color: var(--gold-light);
+  border-color: rgba(197, 160, 91, 0.45);
+  background: rgba(197, 160, 91, 0.12);
+}
+
+.dashboard .inventory-action:hover {
+  border-color: var(--gold-light);
+  box-shadow: 0 16px 35px rgba(0, 0, 0, 0.2);
+}
+
+/* Light theme */
+.dashboard.dashboard-light .inventory-action {
+  background: linear-gradient(
+    145deg,
+    #fffaf0,
+    #f3eee3
+  );
+  border-color: rgba(160, 119, 47, 0.4);
+}
+
+.dashboard.dashboard-light .inventory-action .action-content h2 {
+  color: #25231e;
+}
+
+.dashboard.dashboard-light .inventory-action .action-content p {
+  color: #625d53;
+}
+
+.dashboard.dashboard-light .inventory-action .inventory-icon {
+  color: #8a6829;
+  background: rgba(197, 160, 91, 0.13);
+  border-color: rgba(160, 119, 47, 0.35);
+}
+
+/* Desktop — five balanced action cards */
+@media (min-width: 1101px) {
+  .dashboard .actions {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Tablet */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .dashboard .actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile */
+@media (max-width: 700px) {
+  .dashboard .actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .dashboard .inventory-action {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .dashboard .actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* FIX: Dashboard Action Card Text & Arrow Overlap */
+.dashboard .action-content {
+  width: 100%;
+  min-width: 0;
+  padding-right: 42px;
+  box-sizing: border-box;
+}
+
+.dashboard .action-content h2,
+.dashboard .action-content p {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.dashboard .action-content p {
+  line-height: 1.7 !important;
+}
+
+.dashboard .action-arrow {
+  right: 20px;
+  bottom: 20px;
+  z-index: 2;
+  pointer-events: none;
+}

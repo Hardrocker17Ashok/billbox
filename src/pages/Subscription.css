@@ -538,3 +538,46 @@
     width: 100%;
   }
 }
+
+/* Discount and offer-price presentation */
+.bb-plan-offer {
+  margin: 10px 0 8px;
+}
+
+.bb-plan-discount {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 7px;
+  padding: 4px 8px;
+  border: 1px solid rgba(105, 201, 156, .32);
+  border-radius: 6px;
+  background: rgba(105, 201, 156, .12);
+  color: #69c99c;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .55px;
+}
+
+.bb-plan-price-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+}
+
+.bb-plan-original-price {
+  color: var(--nb-muted, #aaa397);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: .8;
+}
+
+.bb-plan-offer .bb-plan-price {
+  margin: 0;
+}
+
+.bill-theme-light .bb-plan-discount {
+  background: rgba(35, 145, 96, .09);
+  color: #218653;
+}
