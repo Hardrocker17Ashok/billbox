@@ -134,68 +134,75 @@ const POLICY_DATA = {
                 }
             ]
         },
+
         {
             id: "subscription",
             label: "Subscription & Payment",
             title: "Subscription & Payment Policy",
             intro:
-                "This policy explains the subscription plans, trial access, payments and subscription validity applicable to BillBox.",
+                "This policy explains BillBox subscription plans, included features, free trial access, payments, renewals and subscription validity.",
             sections: [
                 {
-                    title: "1. Available Plans",
+                    title: "1. Available Subscription Plans",
                     paragraphs: [
-                        "The currently listed subscription options are:",
+                        "BillBox currently offers the following subscription plans:"
                     ],
                     bullets: [
-                        "1 Month Plan — ₹299",
-                        "3 Month Plan — ₹799",
-                        "1 Year Plan — ₹2,999",
-                        "2 Year Plan — ₹4,999"
+                        "1 Month Plan — ₹299: Unlimited bill creation, customer records, bill history, dashboard and reports.",
+                        "3 Months Plan — ₹699: Includes the monthly plan features along with limited stock inventory access.",
+                        "1 Year Plan — ₹2,499: Includes full inventory management and multiple shop branch access, along with the standard billing features.",
+                        "Custom Plan — Pricing, duration and included features are determined by the BillBox administration team."
                     ]
                 },
                 {
                     title: "2. Free Trial",
                     paragraphs: [
-                        "Eligible newly registered shops may receive a 3-day trial from the date their trial is activated.",
-                        "Trial availability and included features may be subject to account verification and the plan configuration displayed in the application."
+                        "Eligible newly registered shops may receive a 3-day free trial from the date their trial is activated.",
+                        "Trial availability and included features may depend on account verification and the configuration assigned to the account."
                     ]
                 },
                 {
                     title: "3. Subscription Activation",
                     paragraphs: [
-                        "A paid subscription becomes applicable after the payment and activation process is completed and confirmed.",
+                        "A paid subscription becomes active after the applicable payment and activation process is completed and confirmed.",
+                        "For Custom Plans, the amount, duration and included features will be determined by the BillBox administration team.",
                         "Please retain your payment confirmation or transaction reference for future support requests."
                     ]
                 },
                 {
-                    title: "4. Expiry and Feature Restrictions",
+                    title: "4. Subscription Expiry and Feature Restrictions",
                     paragraphs: [
-                        "Subscription validity is calculated according to the plan assigned to your account.",
-                        "After expiry, creating new bills may be restricted until the subscription is renewed or an eligible plan is activated. Access to other application sections may continue according to the current account configuration."
+                        "Subscription validity is calculated according to the plan assigned to your account and its activation date.",
+                        "After subscription expiry, creating new bills may be restricted until the subscription is renewed or a new eligible plan is activated.",
+                        "Existing bills, customer records, bill history, dashboard and other available sections may remain accessible according to the application's current configuration."
                     ]
                 },
                 {
-                    title: "5. Renewal",
+                    title: "5. Renewal and Plan Upgrade",
                     paragraphs: [
-                        "You may renew your subscription by selecting an available plan and completing the applicable payment process.",
-                        "Please check the plan duration and amount before making payment."
+                        "You may renew your subscription or select another available plan by completing the applicable payment and activation process.",
+                        "Plan upgrades, changes and Custom Plan assignments may be subject to administrative approval.",
+                        "Please verify the selected plan, duration, included features and amount before making payment."
                     ]
                 },
                 {
                     title: "6. Payment Confirmation",
                     paragraphs: [
-                        "If your payment is successful but your subscription is not activated, contact support with your registered shop details and transaction reference.",
-                        "Do not share your password, OTP, UPI PIN or banking credentials with anyone claiming to provide support."
+                        "If your payment is successful but your subscription is not activated or updated, contact support with your registered shop details and payment transaction reference.",
+                        "Never share your password, OTP, UPI PIN or banking credentials with anyone claiming to provide support."
                     ]
                 },
                 {
-                    title: "7. Pricing Changes",
+                    title: "7. Pricing and Plan Changes",
                     paragraphs: [
-                        "Subscription prices and available plans may change in the future. Any applicable price will be displayed before you complete a new purchase or renewal."
+                        "BillBox may revise subscription prices, available plans or included features in the future.",
+                        "The applicable price and plan details will be displayed before a new purchase or renewal is completed.",
+                        "Any Custom Plan pricing, duration and feature arrangements will be communicated or displayed before activation."
                     ]
                 }
             ]
         },
+
         {
             id: "refund",
             label: "Refund & Support",
@@ -377,66 +384,75 @@ const POLICY_DATA = {
                 }
             ]
         },
+
         {
             id: "subscription",
             label: "सब्सक्रिप्शन और पेमेंट",
             title: "सब्सक्रिप्शन और पेमेंट पॉलिसी",
             intro:
-                "यह पॉलिसी BillBox के सब्सक्रिप्शन प्लान, ट्रायल, भुगतान और सब्सक्रिप्शन की वैधता की जानकारी देती है।",
+                "यह पॉलिसी BillBox के सब्सक्रिप्शन प्लान, उनमें मिलने वाली सुविधाओं, फ्री ट्रायल, भुगतान, रिन्यूअल और वैधता की जानकारी देती है।",
             sections: [
                 {
-                    title: "1. उपलब्ध प्लान",
-                    paragraphs: ["वर्तमान में सूचीबद्ध सब्सक्रिप्शन प्लान:"],
+                    title: "1. उपलब्ध सब्सक्रिप्शन प्लान",
+                    paragraphs: [
+                        "BillBox में वर्तमान में निम्नलिखित सब्सक्रिप्शन प्लान उपलब्ध हैं:"
+                    ],
                     bullets: [
-                        "1 महीने का प्लान — ₹299",
-                        "3 महीने का प्लान — ₹799",
-                        "1 साल का प्लान — ₹2,999",
-                        "2 साल का प्लान — ₹4,999"
+                        "1 महीने का प्लान — ₹299: अनलिमिटेड बिल, ग्राहक रिकॉर्ड, बिल हिस्ट्री, डैशबोर्ड और रिपोर्ट्स।",
+                        "3 महीने का प्लान — ₹699: मासिक प्लान की सभी सुविधाओं के साथ सीमित स्टॉक इन्वेंटरी।",
+                        "1 साल का प्लान — ₹2,499: सभी सामान्य बिलिंग सुविधाओं के साथ फुल इन्वेंटरी मैनेजमेंट और मल्टीपल शॉप ब्रांच एक्सेस।",
+                        "कस्टम प्लान — इसकी कीमत, अवधि और मिलने वाली सुविधाएँ BillBox एडमिन टीम द्वारा निर्धारित की जाएँगी।"
                     ]
                 },
                 {
                     title: "2. फ्री ट्रायल",
                     paragraphs: [
-                        "पात्र नए रजिस्टर्ड शॉप को ट्रायल एक्टिव होने की तारीख से 3 दिन का ट्रायल मिल सकता है।",
-                        "ट्रायल की उपलब्धता और उसमें मिलने वाले फीचर्स अकाउंट वेरिफिकेशन और ऐप में निर्धारित प्लान पर निर्भर कर सकते हैं।"
+                        "पात्र नए रजिस्टर्ड शॉप को ट्रायल एक्टिव होने की तारीख से 3 दिन का फ्री ट्रायल मिल सकता है।",
+                        "ट्रायल की उपलब्धता और उसमें मिलने वाली सुविधाएँ अकाउंट वेरिफिकेशन और निर्धारित अकाउंट कॉन्फ़िगरेशन पर निर्भर कर सकती हैं।"
                     ]
                 },
                 {
                     title: "3. सब्सक्रिप्शन एक्टिवेशन",
                     paragraphs: [
-                        "भुगतान और एक्टिवेशन प्रक्रिया पूरी होने तथा पुष्टि के बाद पेड सब्सक्रिप्शन लागू होगा।",
+                        "भुगतान और एक्टिवेशन प्रक्रिया पूरी होने तथा पुष्टि के बाद पेड सब्सक्रिप्शन एक्टिव होगा।",
+                        "कस्टम प्लान की कीमत, अवधि और सुविधाएँ BillBox एडमिन टीम द्वारा निर्धारित की जाएँगी।",
                         "भविष्य में सहायता के लिए भुगतान की रसीद या ट्रांजैक्शन रेफरेंस सुरक्षित रखें।"
                     ]
                 },
                 {
-                    title: "4. एक्सपायरी और फीचर प्रतिबंध",
+                    title: "4. सब्सक्रिप्शन एक्सपायरी और फीचर प्रतिबंध",
                     paragraphs: [
-                        "सब्सक्रिप्शन की वैधता आपके अकाउंट को दिए गए प्लान के अनुसार तय होती है।",
-                        "सब्सक्रिप्शन समाप्त होने पर नया बिल बनाना बंद हो सकता है। सब्सक्रिप्शन रिन्यू या नया प्लान एक्टिव होने तक यह प्रतिबंध लागू रह सकता है। अन्य फीचर्स अकाउंट की मौजूदा सेटिंग के अनुसार उपलब्ध रह सकते हैं।"
+                        "सब्सक्रिप्शन की वैधता आपके अकाउंट को दिए गए प्लान और उसकी एक्टिवेशन तारीख के अनुसार तय होगी।",
+                        "सब्सक्रिप्शन समाप्त होने के बाद नया बिल बनाना प्रतिबंधित किया जा सकता है। यह प्रतिबंध सब्सक्रिप्शन रिन्यू या नया योग्य प्लान एक्टिव होने तक लागू रह सकता है।",
+                        "पहले से बने बिल, ग्राहक रिकॉर्ड, बिल हिस्ट्री, डैशबोर्ड और अन्य उपलब्ध सेक्शन ऐप की मौजूदा सेटिंग के अनुसार उपलब्ध रह सकते हैं।"
                     ]
                 },
                 {
-                    title: "5. रिन्यूअल",
+                    title: "5. रिन्यूअल और प्लान अपग्रेड",
                     paragraphs: [
-                        "आप उपलब्ध प्लान चुनकर और संबंधित भुगतान प्रक्रिया पूरी करके सब्सक्रिप्शन रिन्यू कर सकते हैं।",
-                        "भुगतान करने से पहले प्लान की अवधि और कीमत अवश्य जाँच लें।"
+                        "आप उपलब्ध प्लान चुनकर और संबंधित भुगतान तथा एक्टिवेशन प्रक्रिया पूरी करके अपना सब्सक्रिप्शन रिन्यू कर सकते हैं।",
+                        "प्लान अपग्रेड, बदलाव और कस्टम प्लान का असाइनमेंट एडमिन की स्वीकृति पर निर्भर हो सकता है।",
+                        "भुगतान करने से पहले प्लान, अवधि, सुविधाएँ और कीमत अवश्य जाँच लें।"
                     ]
                 },
                 {
                     title: "6. भुगतान की पुष्टि",
                     paragraphs: [
-                        "यदि भुगतान सफल होने के बाद भी सब्सक्रिप्शन एक्टिव नहीं होता है, तो रजिस्टर्ड शॉप विवरण और ट्रांजैक्शन रेफरेंस के साथ सपोर्ट से संपर्क करें।",
+                        "यदि भुगतान सफल होने के बाद भी सब्सक्रिप्शन एक्टिव या अपडेट नहीं होता है, तो रजिस्टर्ड शॉप विवरण और पेमेंट ट्रांजैक्शन रेफरेंस के साथ सपोर्ट से संपर्क करें।",
                         "किसी भी सपोर्ट प्रतिनिधि के साथ पासवर्ड, OTP, UPI PIN या बैंकिंग जानकारी साझा न करें।"
                     ]
                 },
                 {
-                    title: "7. कीमत में बदलाव",
+                    title: "7. कीमत और प्लान में बदलाव",
                     paragraphs: [
-                        "भविष्य में सब्सक्रिप्शन की कीमत और उपलब्ध प्लान बदले जा सकते हैं। नया प्लान खरीदने या रिन्यू करने से पहले लागू कीमत दिखाई जाएगी।"
+                        "BillBox भविष्य में सब्सक्रिप्शन की कीमत, उपलब्ध प्लान या उनमें मिलने वाली सुविधाओं में बदलाव कर सकता है।",
+                        "नया प्लान खरीदने या रिन्यू करने से पहले लागू कीमत और प्लान की जानकारी दिखाई जाएगी।",
+                        "कस्टम प्लान की कीमत, अवधि और सुविधाओं की जानकारी एक्टिवेशन से पहले दी जाएगी।"
                     ]
                 }
             ]
         },
+
         {
             id: "refund",
             label: "रिफंड और सपोर्ट",

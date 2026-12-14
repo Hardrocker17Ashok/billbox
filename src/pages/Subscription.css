@@ -275,7 +275,53 @@
 
 
 .bb-plan-card.current {
-  outline: 1px solid rgba(105, 201, 156, .45);
+  position: relative;
+  isolation: isolate;
+  border: 1px solid transparent !important;
+  outline: none;
+  box-shadow: 0 10px 30px rgba(36, 170, 113, .10);
+}
+
+/* Animated green border belongs only to the selected/current plan card. */
+.bb-plan-card.current::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--bb-current-angle, 0deg),
+    rgba(74, 222, 128, .20),
+    #35c987,
+    #a3f7c8,
+    #159b68,
+    rgba(74, 222, 128, .20)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: bb-current-card-border 5s linear infinite;
+}
+
+.bb-plan-card.current {
+  animation: bb-current-card-glow 3.2s ease-in-out infinite;
+}
+
+@keyframes bb-current-card-border {
+  to { --bb-current-angle: 360deg; }
+}
+
+@property --bb-current-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes bb-current-card-glow {
+  0%, 100% { box-shadow: 0 9px 26px rgba(36, 170, 113, .08); }
+  50% { box-shadow: 0 13px 36px rgba(36, 190, 125, .20), 0 0 0 1px rgba(91, 207, 151, .12); }
 }
 
 .bb-plan-popular,
@@ -580,4 +626,40 @@
 .bill-theme-light .bb-plan-discount {
   background: rgba(35, 145, 96, .09);
   color: #218653;
+}
+
+
+/* Custom plan price label */
+.bb-plan-custom-price {
+  min-height: 47px;
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+
+/* Custom plan uses the same neutral card treatment as the other plans. */
+.bb-plan-card.custom .bb-plan-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bb-plan-card.custom .bb-plan-name svg {
+  flex: 0 0 auto;
+  color: var(--gold-light, #d9b56e);
+}
+
+.bb-plan-card.custom .bb-plan-custom-price {
+  color: var(--gold-light, #d9b56e);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-plan-card.current,
+  .bb-plan-card.current::after {
+    animation: none;
+  }
 }

@@ -30,8 +30,8 @@ const PLANS = [
   {
     id: "monthly",
     name: { en: "Monthly", hi: "मासिक" },
-    originalPrice: 427,
-    discount: 30,
+    originalPrice: 399,
+    discount: 25,
     price: 299,
     duration: { en: "30 days", hi: "30 दिन" },
     description: {
@@ -46,25 +46,25 @@ const PLANS = [
   {
     id: "quarterly",
     name: { en: "Quarterly", hi: "त्रैमासिक" },
-    originalPrice: 1141,
-    discount: 30,
-    price: 799,
+    originalPrice: 1199,
+    discount: 42,
+    price: 699,
     duration: { en: "90 days", hi: "90 दिन" },
     description: {
       en: "A convenient option for regular usage.",
       hi: "नियमित उपयोग के लिए सुविधाजनक प्लान।"
     },
     features: {
-      en: ["Unlimited bills", "Customer & bill history", "Dashboard and reports"],
-      hi: ["अनलिमिटेड बिल", "ग्राहक और बिल हिस्ट्री", "डैशबोर्ड और रिपोर्ट"]
+      en: ["Unlimited bills", "Customer & bill history", "Dashboard and reports", "Inventory access / manage limited stock"],
+      hi: ["अनलिमिटेड बिल", "ग्राहक और बिल हिस्ट्री", "डैशबोर्ड और रिपोर्ट", "इन्वेंटरी एक्सेस / सीमित स्टॉक मैनेज करें"]
     },
     popular: true
   },
   {
     id: "yearly",
     name: { en: "Yearly", hi: "वार्षिक" },
-    originalPrice: 4998,
-    discount: 50,
+    originalPrice: 4800,
+    discount: 48,
     price: 2499,
     duration: { en: "365 days", hi: "365 दिन" },
     description: {
@@ -72,25 +72,23 @@ const PLANS = [
       hi: "लंबे समय के उपयोग के लिए सबसे किफायती।"
     },
     features: {
-      en: ["Unlimited bills", "Customer & bill history", "Dashboard and reports"],
-      hi: ["अनलिमिटेड बिल", "ग्राहक और बिल हिस्ट्री", "डैशबोर्ड और रिपोर्ट"]
+      en: ["Unlimited bills", "Customer & bill history", "Dashboard and reports", "Inventory access / manage full stock", "Multiple shop branch access"],
+      hi: ["अनलिमिटेड बिल", "ग्राहक और बिल हिस्ट्री", "डैशबोर्ड और रिपोर्ट", "इन्वेंटरी एक्सेस / पूरा स्टॉक मैनेज करें", "एक से अधिक शॉप ब्रांच का एक्सेस"]
     }
   },
   {
-    id: "two_year",
-    name: { en: "2 Years", hi: "2 साल" },
-    originalPrice: 5713,
-    discount: 30,
-    price: 3999,
-    duration: { en: "2 years", hi: "2 साल" },
+    id: "custom",
+    name: { en: "Custom Plan", hi: "कस्टम प्लान" },
+    duration: { en: "Custom duration", hi: "कस्टम अवधि" },
     description: {
-      en: "Best value for long-term business use.",
-      hi: "लंबे समय तक बिजनेस इस्तेमाल के लिए बेहतरीन प्लान।"
+      en: "A subscription designed around your business requirements, preferred duration and usage.",
+      hi: "आपके बिजनेस की जरूरत, पसंदीदा अवधि और उपयोग के अनुसार तैयार किया गया प्लान।"
     },
     features: {
-      en: ["Unlimited bills", "Customer & bill history", "Dashboard and reports"],
-      hi: ["अनलिमिटेड बिल", "ग्राहक और बिल हिस्ट्री", "डैशबोर्ड और रिपोर्ट"]
-    }
+      en: ["Flexible subscription duration", "Personalised plan and pricing", "Dedicated assistance from BillBox support"],
+      hi: ["आपकी जरूरत के अनुसार लचीली अवधि", "आपके लिए खास प्लान और कीमत", "BillBox सपोर्ट से विशेष सहायता"]
+    },
+    custom: true
   }
 ];
 
@@ -115,6 +113,7 @@ const TEXT = {
     renew: "Contact for Renewal",
     trial: "Request Free Trial",
     activate: "Contact to Activate",
+    customAction: "Discuss Custom Plan",
     helpTitle: "Need help with activation or renewal?",
     helpText: "Contact BillBox support on WhatsApp. Our team will guide you.",
     support: "WhatsApp Support",
@@ -148,6 +147,7 @@ const TEXT = {
     renew: "रिन्यूअल के लिए संपर्क करें",
     trial: "फ्री ट्रायल के लिए अनुरोध करें",
     activate: "एक्टिवेट करने के लिए संपर्क करें",
+    customAction: "कस्टम प्लान के लिए बात करें",
     helpTitle: "एक्टिवेशन या रिन्यूअल में मदद चाहिए?",
     helpText: "WhatsApp पर BillBox सपोर्ट से संपर्क करें। हमारी टीम आपकी मदद करेगी।",
     support: "WhatsApp सपोर्ट",
@@ -289,7 +289,9 @@ export default function Subscription() {
     const message = [
       "Hello BillBox Support,",
       plan
-        ? `I want to activate/renew the ${plan.name.en} plan (${money(plan.price)} for ${plan.duration.en}).`
+        ? plan.custom
+          ? "I am interested in a Custom BillBox subscription plan. Please discuss the available duration and a plan tailored to my business requirements."
+          : `I want to activate/renew the ${plan.name.en} plan (${money(plan.price)} for ${plan.duration.en}).`
         : "I need help with my subscription.",
       `${t.shop}: ${profile.shopName || subscription?.shopName || "My Shop"}`,
       `${t.owner}: ${profile.ownerName || subscription?.ownerName || "Shop Owner"}`,
@@ -427,13 +429,20 @@ export default function Subscription() {
               const isCurrent = subscription?.planId === plan.id && isActive;
               return (
                 <article
-                  className={`section-card bb-plan-card ${plan.popular ? "popular" : ""} ${isCurrent ? "current" : ""}`}
+                  className={`section-card bb-plan-card ${plan.popular ? "popular" : ""} ${plan.custom ? "custom" : ""} ${isCurrent ? "current" : ""}`}
                   key={plan.id}
                 >
                   {plan.popular && <div className="bb-plan-popular">{t.popular}</div>}
                   {isCurrent && <div className="bb-plan-current"><BadgeCheck size={13} /> {t.current}</div>}
-                  <div className="bb-plan-name">{plan.name[language]}</div>
-                  {plan.discount ? (
+                  <div className="bb-plan-name">
+                    {plan.custom && <Sparkles size={16} />}
+                    {plan.name[language]}
+                  </div>
+                  {plan.custom ? (
+                    <div className="bb-plan-price bb-plan-custom-price">
+                      {language === "hi" ? "आपके लिए खास प्लान" : "A plan made for you"}
+                    </div>
+                  ) : plan.discount ? (
                     <div className="bb-plan-offer">
                       <span className="bb-plan-discount">{plan.discount}% OFF</span>
                       <div className="bb-plan-price-row">
@@ -460,7 +469,7 @@ export default function Subscription() {
                     onClick={() => contactWhatsApp(plan)}
                   >
                     <MessageCircle size={16} />
-                    {isCurrent ? t.renew : plan.price === 0 ? t.trial : t.activate}
+                    {plan.custom ? t.customAction : isCurrent ? t.renew : plan.price === 0 ? t.trial : t.activate}
                   </button>
                 </article>
               );
