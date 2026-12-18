@@ -685,6 +685,43 @@ function NewBill() {
           return;
         }
 
+
+
+        // ==============================
+        // SUBSCRIPTION PAGE ACCESS CHECK
+        // ==============================
+
+        const subscriptionRef = doc(
+          db,
+          "subscriptions",
+          currentUser.uid
+        );
+
+        const subscriptionSnapshot = await getDoc(subscriptionRef);
+
+        if (!isCurrent()) return;
+
+        const subscriptionData = subscriptionSnapshot.exists()
+          ? subscriptionSnapshot.data()
+          : null;
+
+        const subscriptionEndAt =
+          subscriptionData?.endAt?.toDate?.();
+
+        const isSubscriptionActive =
+          subscriptionData?.status === "active" &&
+          !!subscriptionEndAt &&
+          subscriptionEndAt.getTime() > Date.now();
+
+        if (!isSubscriptionActive) {
+          navigate("/subscription", { replace: true });
+          return;
+        }
+
+
+
+
+
         const data = shopSnapshot.data();
         const savedGstRate = data.gstRate === null || data.gstRate === undefined || data.gstRate === ""
           ? null

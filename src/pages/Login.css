@@ -3233,3 +3233,40 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+
+/* Email password-reset link */
+.billbox-login .forgot-password-row {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  margin-top: -7px;
+}
+
+.billbox-login .forgot-password-row button {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #2867df;
+  font: 700 11px "DM Sans", sans-serif;
+  cursor: pointer;
+}
+
+.billbox-login .forgot-password-row button:hover {
+  color: #174db8;
+  text-decoration: underline;
+}
+
+.billbox-login .forgot-password-row button:focus-visible {
+  outline: 2px solid rgba(53, 120, 246, 0.35);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+@media (max-width: 760px) {
+  .billbox-login .forgot-password-row button {
+    min-height: 36px;
+    font-size: 12px;
+  }
+}

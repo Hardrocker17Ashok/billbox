@@ -387,3 +387,41 @@
   border-color: var(--gold, #c5a05b) !important;
   color: var(--gold-light, #dfbd78) !important;
 }
+
+
+/* =========================================
+   INVENTORY NAVBAR — PREMIUM LIGHT THEME
+   Same look as New Bill light theme
+========================================= */
+
+.inventory-page.inventory-light .sales-header {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-bottom: 1px solid rgba(150, 110, 45, 0.20);
+  box-shadow: 0 8px 35px rgba(40, 30, 15, 0.06);
+}
+
+.inventory-page.inventory-light .sales-brand span {
+  color: #29251f !important;
+}
+
+.inventory-page.inventory-light .sales-brand strong {
+  color: #98702e !important;
+}
+
+.inventory-page.inventory-light .sales-back {
+  color: #514a3e !important;
+  border-color: rgba(40, 35, 25, 0.13) !important;
+  background: rgba(40, 35, 25, 0.035) !important;
+}
+
+.inventory-page.inventory-light .sales-back:hover {
+  color: #8f6826 !important;
+  border-color: rgba(181, 138, 58, 0.45) !important;
+  background: rgba(181, 138, 58, 0.08) !important;
+}
+
+.inventory-page.inventory-light .sales-brand-fallback {
+  background: #f2eadb !important;
+  color: #8f6826 !important;
+  border: 1px solid rgba(150, 110, 45, 0.25) !important;
+}

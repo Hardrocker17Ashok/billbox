@@ -4520,3 +4520,193 @@ html[data-theme="light"] .subscription-expired-card small {
   z-index: 2;
   pointer-events: none;
 }
+
+
+
+
+/* =================================
+   BILLBOX PREMIUM SUBSCRIPTION MODAL
+================================= */
+
+.subscription-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 10, 22, 0.78);
+  backdrop-filter: blur(12px);
+  animation: bbOverlayIn .25s ease;
+}
+
+.subscription-expired-card {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  padding: 38px 34px 32px;
+  overflow: hidden;
+  text-align: center;
+  color: #f8fafc;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(197,160,91,.16), transparent 45%),
+    linear-gradient(145deg, #17243a, #0c1525);
+  border: 1px solid rgba(197,160,91,.38);
+  border-radius: 24px;
+  box-shadow: 0 30px 100px rgba(0,0,0,.55);
+  animation: bbModalIn .3s ease;
+}
+
+.subscription-expired-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  width: 76%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #d4b16d, transparent);
+}
+
+.subscription-expired-icon {
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 22px;
+  border-radius: 22px;
+  color: #f4ce83;
+  font-size: 30px;
+  font-weight: 800;
+  background: linear-gradient(145deg, #55452d, #30291f);
+  border: 1px solid rgba(212,177,109,.45);
+  box-shadow: 0 10px 30px rgba(197,160,91,.15);
+}
+
+.subscription-expired-card h2 {
+  margin: 0 0 12px;
+  color: #fff;
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -.5px;
+}
+
+.subscription-expired-card p {
+  margin: 0;
+  color: #b6c2d3;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.subscription-expired-details {
+  padding: 15px 17px;
+  margin: 22px 0 !important;
+  text-align: left;
+  background: rgba(255,255,255,.045);
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 14px;
+}
+
+.subscription-expired-card small {
+  display: block;
+  margin: 7px 0;
+  color: #a9b7ca;
+  font-size: 12px;
+}
+
+.subscription-expired-card small strong {
+  color: #f4d18e;
+  font-weight: 700;
+}
+
+.subscription-whatsapp-button {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 20px;
+  padding: 13px 18px;
+  color: #172033;
+  background: linear-gradient(110deg, #e8c985, #c49a50);
+  border: 0;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(197,160,91,.2);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.subscription-whatsapp-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(197,160,91,.32);
+}
+
+.subscription-close-button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  color: #b7c2d1;
+  background: transparent;
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.subscription-close-button:hover {
+  background: rgba(255,255,255,.06);
+}
+
+html[data-theme="light"] .subscription-expired-card {
+  color: #172033;
+  background: linear-gradient(145deg, #fff, #f5f7fb);
+  border-color: rgba(197,160,91,.5);
+}
+
+html[data-theme="light"] .subscription-expired-card h2 {
+  color: #172033;
+}
+
+html[data-theme="light"] .subscription-expired-card p {
+  color: #59677b;
+}
+
+html[data-theme="light"] .subscription-expired-details {
+  background: #f1f4f8;
+  border-color: #e1e6ee;
+}
+
+html[data-theme="light"] .subscription-expired-card small {
+  color: #59677b;
+}
+
+html[data-theme="light"] .subscription-expired-card small strong {
+  color: #946c2c;
+}
+
+html[data-theme="light"] .subscription-close-button {
+  color: #475569;
+  border-color: #d9e0e9;
+}
+
+@keyframes bbOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes bbModalIn {
+  from { opacity: 0; transform: translateY(18px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 520px) {
+  .subscription-expired-card {
+    padding: 30px 22px 24px;
+    border-radius: 20px;
+  }
+
+  .subscription-expired-card h2 {
+    font-size: 22px;
+  }
+}

@@ -1938,8 +1938,8 @@ function Dashboard() {
 
             <p>
               {language === "en"
-                ? "Your current plan is not active. Please contact BillBox support to activate or renew your subscription before creating a new bill."
-                : "आपका मौजूदा प्लान सक्रिय नहीं है। नया बिल बनाने से पहले प्लान एक्टिवेट या रिन्यू कराने के लिए BillBox सपोर्ट से संपर्क करें।"}
+                ? "Your subscription has expired. Renew your plan to continue creating new bills and enjoy uninterrupted access to BillBox."
+                : "आपका सब्सक्रिप्शन समाप्त हो गया है। नए बिल बनाने और BillBox का उपयोग जारी रखने के लिए अपना प्लान रिन्यू करें।"}
             </p>
 
             <div
@@ -1968,25 +1968,17 @@ function Dashboard() {
               )}
             </div>
 
-            <a
-              className="subscription-whatsapp-button"
-              href={`https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                language === "en"
-                  ? `Hello BillBox Team, I need help activating/renewing my subscription.\nShop: ${shopName}\nOwner: ${ownerName}\nPlan: ${subscriptionPlanName}\nStatus: ${subscription?.status || "not found"}\nValid until: ${subscriptionEndDate ? formatDate(subscriptionEndDate, "en") : "Not available"}`
-                  : `नमस्ते BillBox Team, मुझे अपना सब्सक्रिप्शन एक्टिवेट/रिन्यू कराने में मदद चाहिए।\nदुकान: ${shopName}\nमालिक: ${ownerName}\nप्लान: ${subscriptionPlanName}\nस्थिति: ${subscription?.status || "नहीं मिला"}\nसमाप्ति तारीख: ${subscriptionEndDate ? formatDate(subscriptionEndDate, "hi") : "उपलब्ध नहीं"}`
-              )}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              WhatsApp {language === "en" ? "Contact Support" : "सपोर्ट से संपर्क करें"}
-            </a>
-
             <button
               type="button"
-              className="subscription-close-button"
-              onClick={() => setShowSubscriptionExpired(false)}
+              className="subscription-whatsapp-button"
+              onClick={() => {
+                setShowSubscriptionExpired(false);
+                navigate("/subscription");
+              }}
             >
-              {language === "en" ? "Close" : "बंद करें"}
+              {language === "en"
+                ? "View Subscription & Renew →"
+                : "सब्सक्रिप्शन देखें और रिन्यू करें →"}
             </button>
           </section>
         </div>

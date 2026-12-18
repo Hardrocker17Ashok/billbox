@@ -5,6 +5,7 @@ import { useGlobalLoading } from "../context/LoadingContext";
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut,
 } from "firebase/auth";
 import {
@@ -12,7 +13,6 @@ import {
   getDoc,
   serverTimestamp,
   setDoc,
-  Timestamp,
 } from "firebase/firestore";
 import {
   getDownloadURL,
@@ -74,8 +74,10 @@ export default function Login() {
 
   // Page and form states
   const [mode, setMode] = useState("login");
+  // Login identifier accepts email for new accounts and username for legacy accounts.
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [forgotEmail, setForgotEmail] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   // Button loading state only
@@ -99,7 +101,6 @@ export default function Login() {
   const [ownerEmail, setOwnerEmail] = useState("");
   const [address, setAddress] = useState("");
   const [logoFile, setLogoFile] = useState(null);
-  const [registerUsername, setRegisterUsername] = useState("");
   const [registerPassword, setRegisterPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -207,20 +208,30 @@ export default function Login() {
     setError("");
     setSuccess("");
 
-    const cleanUsername = username.trim().toLowerCase();
+    const cleanIdentifier = username.trim().toLowerCase();
 
-    if (!cleanUsername || !password) {
-      setError("Please enter your username and password.");
+    if (!cleanIdentifier || !password) {
+      setError("Please enter your email address or old username and password.");
       return;
     }
 
     try {
       setLoading(true);
 
-      const authEmail =
-        cleanUsername === VALID_USERNAME
-          ? ADMIN_EMAIL
-          : usernameToAuthEmail(cleanUsername);
+      // New accounts sign in with their real email address.
+      // Existing shops continue using their original username-based Firebase email.
+      // The existing admin username and admin email both remain supported.
+      const isAdminLogin =
+        cleanIdentifier === VALID_USERNAME ||
+        cleanIdentifier === ADMIN_EMAIL;
+
+      const isEmailLogin = cleanIdentifier.includes("@");
+
+      const authEmail = isAdminLogin
+        ? ADMIN_EMAIL
+        : isEmailLogin
+          ? cleanIdentifier
+          : usernameToAuthEmail(cleanIdentifier);
 
       // Step 1: Firebase Authentication
       const credential = await signInWithEmailAndPassword(
@@ -232,7 +243,7 @@ export default function Login() {
       const loggedInUser = credential.user;
 
       // Existing Kaniska admin account
-      if (cleanUsername === VALID_USERNAME) {
+      if (isAdminLogin) {
         setLoading(false);
         await openDashboard();
         return;
@@ -317,7 +328,7 @@ export default function Login() {
         err.code === "auth/user-not-found" ||
         err.code === "auth/wrong-password"
       ) {
-        setError("Incorrect username or password. Please try again.");
+        setError("Incorrect email/username or password. Please try again.");
       } else if (
         err.code === "permission-denied" ||
         err.code === "firestore/permission-denied"
@@ -341,6 +352,54 @@ export default function Login() {
     }
   };
 
+  // --------------------------------------------------
+  // FORGOT PASSWORD (EMAIL-BASED ACCOUNTS)
+  // --------------------------------------------------
+
+  const handleForgotPassword = async (event) => {
+    event.preventDefault();
+
+    if (loading) return;
+
+    setError("");
+    setSuccess("");
+
+    const cleanEmail = forgotEmail.trim().toLowerCase();
+
+    if (!cleanEmail) {
+      setError("Please enter your registered email address.");
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      await sendPasswordResetEmail(auth, cleanEmail);
+
+      setSuccess(
+        "If an account exists with this email address, Firebase has sent a password reset link. Please check your inbox and spam folder."
+      );
+      setForgotEmail("");
+    } catch (err) {
+      console.error("BILLBOX PASSWORD RESET ERROR:", err);
+      console.error("PASSWORD RESET ERROR CODE:", err.code);
+
+      if (err.code === "auth/invalid-email") {
+        setError("Please enter a valid email address.");
+      } else if (err.code === "auth/user-not-found") {
+        setError("No account was found for this email address.");
+      } else if (err.code === "auth/too-many-requests") {
+        setError("Too many reset requests. Please try again later.");
+      } else if (err.code === "auth/network-request-failed") {
+        setError("Network connection failed. Please check your internet and try again.");
+      } else {
+        setError("Unable to send the reset email right now. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleRegister = async (event) => {
     event.preventDefault();
 
@@ -350,7 +409,6 @@ export default function Login() {
     setSuccess("");
     setLogoUploadWarning("");
 
-    const cleanUsername = registerUsername.trim().toLowerCase();
     const cleanShopName = shopName.trim();
     const cleanOwnerName = ownerName.trim();
     const cleanPhone = phone.trim();
@@ -371,21 +429,6 @@ export default function Login() {
     // GST number is optional. Validate its format only when provided.
     if (cleanGstNumber && !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(cleanGstNumber)) {
       setError("Please enter a valid 15-character GSTIN, or leave the field blank.");
-      return;
-    }
-
-    // Username validation
-    if (!/^[a-z0-9._]{4,20}$/.test(cleanUsername)) {
-      setError(
-        "Username must be 4–20 characters. Use lowercase letters, numbers, dot or underscore."
-      );
-      return;
-    }
-
-    if (cleanUsername === VALID_USERNAME) {
-      setError(
-        "This username is reserved. Please choose another username."
-      );
       return;
     }
 
@@ -417,7 +460,7 @@ export default function Login() {
       // Step 1: Create Firebase Authentication account
       const credential = await createUserWithEmailAndPassword(
         auth,
-        usernameToAuthEmail(cleanUsername),
+        cleanEmail,
         registerPassword
       );
 
@@ -457,12 +500,6 @@ export default function Login() {
 
       // Step 3: Create shop document
 
-      const subscriptionStart = new Date();
-      const subscriptionEnd = new Date(subscriptionStart);
-
-      // One calendar month from registration date
-      subscriptionEnd.setMonth(subscriptionEnd.getMonth() + 1);
-
       await setDoc(doc(db, "shops", createdUser.uid), {
         uid: createdUser.uid,
         shopName: cleanShopName,
@@ -474,7 +511,9 @@ export default function Login() {
           .toLowerCase()
           .replace(/\s+/g, " "),
 
-        username: cleanUsername,
+        // Keep the existing Firestore field for compatibility with older app screens.
+        // New accounts authenticate with email; legacy username-based accounts are unchanged.
+        username: cleanEmail.split("@")[0],
         email: cleanEmail,
         phone: cleanPhone,
         address: cleanAddress,
@@ -484,13 +523,6 @@ export default function Login() {
 
         // Account approval
         status: "pending",
-
-        // Subscription starts immediately on registration
-        subscriptionPlan: "monthly",
-        subscriptionDurationDays: 30,
-        subscriptionStatus: "active",
-        subscriptionStartAt: Timestamp.fromDate(subscriptionStart),
-        subscriptionEndsAt: Timestamp.fromDate(subscriptionEnd),
 
         createdAt: serverTimestamp(),
       });
@@ -510,13 +542,12 @@ export default function Login() {
       setOwnerEmail("");
       setAddress("");
       setLogoFile(null);
-      setRegisterUsername("");
       setRegisterPassword("");
       setConfirmPassword("");
 
       // Step 6: Return to login mode
       setMode("login");
-      setUsername(cleanUsername);
+      setUsername(cleanEmail);
       setPassword("");
       setShowPassword(false);
 
@@ -544,7 +575,7 @@ export default function Login() {
 
       if (err.code === "auth/email-already-in-use") {
         setError(
-          "This username is already registered. If you previously tried registering and did not receive confirmation, contact the BillBox team on WhatsApp to complete your pending registration."
+          "This email address is already registered. Please sign in or use Forgot password."
         );
       } else if (err.code === "auth/weak-password") {
         setError(
@@ -552,7 +583,7 @@ export default function Login() {
         );
       } else if (err.code === "auth/invalid-email") {
         setError(
-          "Unable to create this username. Please try another."
+          "Please enter a valid email address."
         );
       } else if (
         err.code === "permission-denied" ||
@@ -698,14 +729,18 @@ export default function Login() {
             <h2>
               {mode === "login"
                 ? "Welcome back"
-                : "Create your shop"}
+                : mode === "forgot"
+                  ? "Reset password"
+                  : "Create your shop"}
               <span>.</span>
             </h2>
 
             <p>
               {mode === "login"
                 ? "Sign in to manage your business."
-                : "Register your business on BillBox."}
+                : mode === "forgot"
+                  ? "We will email you a secure password reset link."
+                  : "Register your business on BillBox."}
             </p>
           </div>
 
@@ -775,7 +810,7 @@ export default function Login() {
               <a
                 className="registration-whatsapp-button"
                 href={getWhatsAppUrl(
-                  `Hello BillBox Team, I have submitted a shop registration request. Username: ${username}. Please help me with account activation and payment information.`
+                  `Hello BillBox Team, I have submitted a shop registration request. Login email: ${username}. Please help me with account activation and payment information.`
                 )}
                 target="_blank"
                 rel="noreferrer"
@@ -823,7 +858,7 @@ export default function Login() {
               >
                 <div className="form-field">
                   <label htmlFor="billbox-username">
-                    Username
+                    Email address or username
                   </label>
 
                   <div className="form-input">
@@ -835,7 +870,7 @@ export default function Login() {
                     <input
                       id="billbox-username"
                       type="text"
-                      placeholder="Enter your username"
+                      placeholder="Enter email or username"
                       value={username}
                       onChange={(event) =>
                         setUsername(event.target.value)
@@ -903,6 +938,20 @@ export default function Login() {
                   </div>
                 </div>
 
+                <div className="forgot-password-row">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotEmail(
+                        username.includes("@") ? username.trim() : ""
+                      );
+                      switchMode("forgot");
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+
                 {/* ERROR MESSAGE */}
                 {error && (
                   <div className="login-error" role="alert">
@@ -938,6 +987,54 @@ export default function Login() {
                   </svg>
 
                   Your business data deserves privacy.
+                </p>
+              </form>
+            ) : mode === "forgot" ? (
+              // FORGOT PASSWORD FORM
+              <form
+                className="billbox-form"
+                onSubmit={handleForgotPassword}
+              >
+                <div className="form-field">
+                  <label htmlFor="forgot-email">Registered email address</label>
+                  <div className="form-input">
+                    <input
+                      id="forgot-email"
+                      type="email"
+                      placeholder="Enter your registered email"
+                      value={forgotEmail}
+                      onChange={(event) => setForgotEmail(event.target.value)}
+                      autoComplete="email"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {error && (
+                  <div className="login-error" role="alert">
+                    <span>!</span>
+                    <p>{error}</p>
+                  </div>
+                )}
+
+                <button
+                  className="billbox-submit"
+                  type="submit"
+                  disabled={loading}
+                  aria-busy={loading}
+                >
+                  <span>{loading ? "Sending reset link..." : "Send reset link"}</span>
+                  {loading ? (
+                    <span className="login-spinner" />
+                  ) : (
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 12h14m-6-6 6 6-6 6" />
+                    </svg>
+                  )}
+                </button>
+
+                <p className="form-privacy">
+                  This reset option is for email-login accounts. Legacy username accounts should contact BillBox support.
                 </p>
               </form>
             ) : (
@@ -1043,36 +1140,8 @@ export default function Login() {
                 </div>
 
                 <div className="form-field">
-                  <label htmlFor="register-username">
-                    Choose username *
-                  </label>
-
-                  <div className="form-input">
-                    <input
-                      id="register-username"
-                      type="text"
-                      placeholder="e.g. sharmajewellers"
-                      value={registerUsername}
-                      onChange={(event) =>
-                        setRegisterUsername(
-                          event.target.value.toLowerCase()
-                        )
-                      }
-                      autoCapitalize="none"
-                      autoComplete="username"
-                      required
-                    />
-                  </div>
-
-                  <small className="register-hint">
-                    4–20 characters: letters, numbers, dot and
-                    underscore.
-                  </small>
-                </div>
-
-                <div className="form-field">
                   <label htmlFor="register-email">
-                    Contact email *
+                    Login email *
                   </label>
 
                   <div className="form-input">
@@ -1214,6 +1283,17 @@ export default function Login() {
                     onClick={() => switchMode("register")}
                   >
                     Register your shop
+                  </button>
+                </>
+              ) : mode === "forgot" ? (
+                <>
+                  <span>Remembered your password?</span>
+
+                  <button
+                    type="button"
+                    onClick={() => switchMode("login")}
+                  >
+                    Back to sign in
                   </button>
                 </>
               ) : (
